@@ -1293,4 +1293,5 @@ test("patch: figures names the visual's figures a question is about; it must be 
   applied(session, { questions: [{ id: "q1", round: 1, title: "T", rec: { option: "A", why: "w" }, figures: ["Q1 · Move to menu"] }] });
   assert.deepEqual(stateOf(session).questions[0].figures, ["Q1 · Move to menu"]);
   rejected(session, { questions: [{ id: "q1", figures: "Q1 · Move to menu" }] }, /figures must be an array of figure labels/);
+  rejected(session, { questions: [{ id: "q1", figures: [42] }] }, /figures must be an array of figure labels/);
 });

@@ -622,9 +622,14 @@ new ResizeObserver(() => { if (narrow()) measureChrome(); }).observe(document.qu
 new ResizeObserver(() => { if (narrow()) measureChrome(); }).observe(document.querySelector("header"));
 // A question's Look at buttons open the visual on the figure it names (the visual scrolls to the
 // figure whose label matches and highlights it; a visual without that message just opens).
+// The frame may still be loading (its listener not yet there), so the label is also replayed
+// once on its next load, if that comes within a few seconds.
+let showPending = null;
+const postShow = (label) => { const w = $("visual-frame").contentWindow; if (w) w.postMessage({ type: "grill-show", label }, "*"); };
 function showFigure(label) {
   local.view = "visualize"; commit();
-  requestAnimationFrame(() => requestAnimationFrame(() => { const w = $("visual-frame").contentWindow; if (w) w.postMessage({ type: "grill-show", label }, "*"); }));
+  showPending = { label, until: Date.now() + 5000 };
+  requestAnimationFrame(() => requestAnimationFrame(() => postShow(label)));
 }
 // The visual mirrors the staged feedback notes (its own boards' comments with Undo); this page stays the only owner.
 let sentLocked = null;
@@ -1073,7 +1078,11 @@ addEventListener("message", (e) => {
     zoomReturn = document.activeElement; $("zoom").classList.remove("actual"); $("zoom").hidden = false; $("zoom-close").focus();
   }
 });
-$("visual-frame").addEventListener("load", syncVisual);
+$("visual-frame").addEventListener("load", () => {
+  syncVisual();
+  if (showPending && Date.now() < showPending.until) postShow(showPending.label);
+  showPending = null;
+});
 $("zoom-img").onclick = () => $("zoom").classList.toggle("actual");
 let zoomReturn = null;
 $("zoom-close").onclick = () => { $("zoom").hidden = true; $("zoom-img").removeAttribute("src"); if (zoomReturn && zoomReturn.focus) zoomReturn.focus(); zoomReturn = null; };
