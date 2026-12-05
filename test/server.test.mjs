@@ -191,6 +191,31 @@ test("serve: /visual serves the session's visual.html (no-store), 404 JSON when 
   assert.equal(await hit.text(), html);
 });
 
+test("serve: /attach stores an image once under its hash, serves it back, and refuses non-images, big ones and foreign origins", async (t) => {
+  const { session } = newSession(tmp("grill-att-"));
+  const s = await startServe(session); t.after(s.stop);
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 7)]);
+  const up = (body, headers = {}) => fetch(s.ready.url + "attach", { method: "POST", headers: { "content-type": "application/octet-stream", ...headers }, body });
+  const r1 = await up(png);
+  assert.equal(r1.status, 200);
+  const j1 = await r1.json();
+  assert.match(j1.ref, /^attachments\/[a-f0-9]{16}\.png$/);
+  assert.equal(j1.path, join(session, j1.ref));
+  assert.deepEqual(readFileSync(j1.path), png, "the bytes land unchanged in the session folder");
+  assert.equal((await (await up(png)).json()).ref, j1.ref, "the same image is stored once");
+  assert.deepEqual(readdirSync(join(session, "attachments")), [j1.ref.split("/")[1]]);
+  const got = await fetch(s.ready.url + j1.ref);
+  assert.equal(got.status, 200);
+  assert.equal(got.headers.get("content-type"), "image/png");
+  assert.equal(got.headers.get("x-content-type-options"), "nosniff");
+  assert.deepEqual(Buffer.from(await got.arrayBuffer()), png);
+  assert.equal((await up(Buffer.from("<svg onload=alert(1)>  "), { "content-type": "image/png" })).status, 415, "the declared type is not trusted");
+  assert.equal((await up(png, { origin: "http://evil.example" })).status, 403);
+  assert.equal((await up(png, { origin: "null" })).status, 403, "the visual frame cannot upload directly");
+  assert.equal((await up(Buffer.concat([png, Buffer.alloc(8 * 1024 * 1024)]))).status, 413);
+  for (const bad of ["attachments/../state.json", "attachments/x.png", "attachments/" + "a".repeat(16) + ".png"]) assert.equal((await fetch(s.ready.url + bad)).status, 404, bad);
+});
+
 // A raw request: fetch cannot set Host (it is a forbidden header), which is exactly what a
 // DNS-rebinding page controls, so these go through node:http.
 function raw(url, { method = "GET", path = "/", host, headers = {}, body } = {}) {

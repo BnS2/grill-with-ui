@@ -170,6 +170,13 @@
   .links { margin-top: 12px; font-size: 13px; display: flex; gap: 14px; } .links a { color: var(--ink-3); text-decoration: none; } .links a:hover { color: var(--accent); }
   textarea { width: 100%; min-height: 60px; font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); resize: vertical; color: var(--ink); }
   textarea:focus { outline: none; border-color: var(--ink-3); }
+  textarea.drop { border-color: var(--ink-2); border-style: dashed; }
+  .att-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; color: var(--ink-3); }
+  .att-row button { font-size: 13px; padding: 6px 10px; }
+  .att-row img { height: 44px; border-radius: 6px; border: 1px solid var(--rule); }
+  .att-row .err { color: var(--ink-2); }
+  .msg a.att, .staged-line a.att { display: inline-block; margin: 4px 0; }
+  .msg a.att img, .staged-line a.att img { max-width: min(100%, 320px); max-height: 220px; border-radius: 8px; border: 1px solid var(--rule); display: block; }
   button { font-family: var(--sans); font-weight: 500; font-size: 14px; padding: 9px 14px; border-radius: 8px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); cursor: pointer; white-space: nowrap; }
   button:hover { border-color: var(--ink-3); }
   button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-fill); } button.primary:hover { border-color: var(--accent); }
@@ -400,6 +407,73 @@ const CHECK = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="1
 // on loopback there is no token and the paths stay exactly as before.
 const LAN_TOKEN = new URLSearchParams(location.search).get("t") || "";
 const withToken = (p) => LAN_TOKEN ? p + (p.includes("?") ? "&" : "?") + "t=" + encodeURIComponent(LAN_TOKEN) : p;
+// ---- image attachments ----
+// Any comment box takes images: paste, drop, or the Add image button (a phone's photo picker).
+// The page shrinks each image, uploads it to /attach, and inserts `[image: attachments/<name>]`
+// into the text; the agent opens that file from the session folder. Messages show it as a picture.
+const IMG_REF = /\[image: (attachments\/[a-f0-9]{16}\.(?:png|jpg|webp|gif))\]/g;
+const rich = (s) => md(s).replace(IMG_REF, (_, ref) => { const u = esc(withToken("/" + ref)); return `<a class="att" href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="Attached image" loading="lazy"></a>`; });
+async function shrinkImage(blob) {
+  // Screenshots stay sharp as PNG; anything big is scaled to 2000 px on its long side.
+  let bmp; try { bmp = await createImageBitmap(blob); } catch { return blob; } // e.g. HEIC on a browser that cannot decode it: let the server decide
+  const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+  if (scale === 1 && blob.size <= 1.5 * 1024 * 1024 && /^image\/(png|jpeg|webp|gif)$/.test(blob.type)) return blob;
+  const c = document.createElement("canvas"); c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+  const png = await new Promise((r) => c.toBlob(r, "image/png"));
+  return png && png.size <= 1.5 * 1024 * 1024 ? png : await new Promise((r) => c.toBlob(r, "image/jpeg", 0.85));
+}
+async function uploadImage(blob) {
+  const r = await fetch(withToken("/attach"), { method: "POST", headers: { "content-type": "application/octet-stream" }, body: await shrinkImage(blob) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ref) throw new Error(j.error || "upload failed");
+  return j.ref;
+}
+function insertRef(ta, ref) {
+  const at = ta.selectionStart ?? ta.value.length, before = ta.value.slice(0, at), after = ta.value.slice(at);
+  const piece = (before && !before.endsWith("\n") ? "\n" : "") + `[image: ${ref}]` + (after.startsWith("\n") ? "" : "\n");
+  ta.value = before + piece + after; ta.selectionStart = ta.selectionEnd = (before + piece).length;
+  ta.dispatchEvent(new Event("input", { bubbles: true })); refreshAttRow(ta);
+}
+async function attachFiles(ta, files) {
+  const imgs = [...files].filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name || ""));
+  const row = attRow(ta), note = row.querySelector(".note");
+  for (const f of imgs) {
+    note.className = "note"; note.textContent = "Uploading image…";
+    try { insertRef(ta, await uploadImage(f)); note.textContent = ""; }
+    catch (e) { note.className = "note err"; note.textContent = "Image not added: " + e.message; }
+  }
+}
+function attRow(ta) {
+  if (ta._att) return ta._att;
+  const row = document.createElement("div"); row.className = "att-row";
+  const pick = document.createElement("input"); pick.type = "file"; pick.accept = "image/*"; pick.multiple = true; pick.hidden = true;
+  const btn = document.createElement("button"); btn.type = "button"; btn.textContent = "Add image"; btn.title = "Attach an image (you can also paste or drop one)";
+  btn.onclick = () => pick.click(); pick.onchange = () => { attachFiles(ta, pick.files); pick.value = ""; };
+  const thumbs = document.createElement("span"); thumbs.className = "thumbs";
+  const note = document.createElement("span"); note.className = "note";
+  row.append(btn, pick, thumbs, note);
+  const host = ta.closest(".answer-row") || ta; host.after(row);
+  return (ta._att = row);
+}
+function refreshAttRow(ta) {
+  const t = attRow(ta).querySelector(".thumbs");
+  t.replaceChildren(...[...ta.value.matchAll(IMG_REF)].map((m) => { const i = document.createElement("img"); i.src = withToken("/" + m[1]); i.alt = "Attached image"; return i; }));
+}
+const enhance = () => document.querySelectorAll("textarea").forEach((ta) => { if (!ta._att) { attRow(ta); refreshAttRow(ta); } });
+new MutationObserver(enhance).observe(document.documentElement, { childList: true, subtree: true });
+document.addEventListener("input", (e) => { if (e.target.tagName === "TEXTAREA" && e.target._att) refreshAttRow(e.target); });
+document.addEventListener("paste", (e) => {
+  const ta = e.target; if (ta.tagName !== "TEXTAREA") return;
+  const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith("image/"));
+  if (files.length) { e.preventDefault(); attachFiles(ta, files); }
+});
+document.addEventListener("dragover", (e) => { if (e.target.tagName === "TEXTAREA" && [...(e.dataTransfer?.types || [])].includes("Files")) { e.preventDefault(); e.target.classList.add("drop"); } });
+document.addEventListener("dragleave", (e) => { if (e.target.tagName === "TEXTAREA") e.target.classList.remove("drop"); });
+document.addEventListener("drop", (e) => {
+  if (e.target.tagName !== "TEXTAREA" || !e.dataTransfer?.files?.length) return;
+  e.preventDefault(); e.target.classList.remove("drop"); attachFiles(e.target, e.dataTransfer.files);
+});
 
 let S = null, raw = null, selected = null, storeKey = null;
 let lastOk = Date.now(), gone = false, confirmFinish = false, intentOpen = false;
@@ -788,16 +862,16 @@ function renderMain() {
     const isRec = recKeys(q).includes(o.k), chosen = !shadow && keysOf(q.answer).includes(o.k), staged = keysOf(s.answer).includes(o.k), pending = !staged && !(isMulti(q) && s.answer) && keysOf(pendAnswer).includes(o.k);
     return `<li class="opt${isRec ? (yours ? " lean" : " rec") : ""}${chosen ? " chosen" : ""}${staged ? " staged" : ""}${pending ? " pending" : ""}" data-opt="${esc(o.k)}"><span class="k">${esc(o.k)}</span><span>${isRec ? `<div class="tag">${yours ? "My lean" : "Recommended"}</div>` : ""}${md(o.text)}${yours ? "" : chipRow(o)}</span>${pending ? `<span class="check pending"><span class="spin"></span></span>` : `<span class="check">${CHECK}</span>`}</li>`;
   }).join("") + (q.status === "answered" && q.answer && q.answer.kind === "text" && q.answer.text
-    ? `<li class="opt chosen text-answer"><span class="k"></span><span><div class="tag">Your answer</div>${md(q.answer.text)}</span><span class="check">${CHECK}</span></li>` : "")
+    ? `<li class="opt chosen text-answer"><span class="k"></span><span><div class="tag">Your answer</div>${rich(q.answer.text)}</span><span class="check">${CHECK}</span></li>` : "")
     + (pendAnswer && pendAnswer.kind === "text" && pendAnswer.text
-    ? `<li class="opt pending text-answer"><span class="k"></span><span><div class="tag">Your answer · sending</div>${md(pendAnswer.text)}</span><span class="check pending"><span class="spin"></span></span></li>` : "");
+    ? `<li class="opt pending text-answer"><span class="k"></span><span><div class="tag">Your answer · sending</div>${rich(pendAnswer.text)}</span><span class="check pending"><span class="spin"></span></span></li>` : "");
   const why = recKeys(q).length && yours ? `<p class="why lean"><b>Leaning ${esc(keyLabel(rec))}.</b> ${md(rec.why)}</p><p class="note-taste">This one is yours: the axes do not separate these options, so there are no ratings.</p>`
     : recKeys(q).length ? `<p class="why"><b>Why ${esc(keyLabel(rec))}.</b> ${md(rec.why)}</p>`
     : rec.text ? `<p class="why"><b>Suggested.</b> ${md(rec.text)}${rec.why ? " — " + md(rec.why) : ""}</p>` : rec.why ? `<p class="why">${md(rec.why)}</p>` : "";
   let stagedLine = "";
   if (s.defer) stagedLine = "Staged: defer this question";
   else if (s.reopen) stagedLine = "Staged: reopen this question";
-  else if (s.answer) stagedLine = s.answer.kind === "accept" ? `Staged: accept ${esc(keyLabel(s.answer))}` : keysOf(s.answer).length > 1 ? `Staged: options ${esc(keyLabel(s.answer))}` : keysOf(s.answer).length ? `Staged: option ${esc(keyLabel(s.answer))}` : `Staged text: “${esc(s.answer.text)}”`;
+  else if (s.answer) stagedLine = s.answer.kind === "accept" ? `Staged: accept ${esc(keyLabel(s.answer))}` : keysOf(s.answer).length > 1 ? `Staged: options ${esc(keyLabel(s.answer))}` : keysOf(s.answer).length ? `Staged: option ${esc(keyLabel(s.answer))}` : `Staged text: “${rich(s.answer.text)}”`;
   if (stagedLine) stagedLine = `<div class="staged-line">${stagedLine}<a href="#" id="clear-staged">clear</a></div>`;
   const pendBits = pend.filter((a) => a.type === "defer" || a.type === "reopen").map((a) => a.type);
   if (pendBits.length) stagedLine += `<div class="pending-line"><span class="spin"></span>Sent: ${pendBits.join(", ")} this question · waiting for the agent</div>`;
@@ -839,9 +913,9 @@ function renderAside() {
   if (!q) { aside.innerHTML = ""; return; }
   const s = local.staged[q.id] || {}; const lk = locked(); const d = local.drafts[q.id] || {};
   const thread = Array.isArray(q.thread) ? q.thread : [];
-  const msgs = thread.map((m) => `<div class="msg ${m.who === "agent" ? "agent" : "user"}"><div class="who">${esc(m.who)}${m.at ? " · " + timeOf(m.at) : ""}</div><div class="text">${md(m.text)}</div></div>`).join("")
-    + pendingActions(q.id).filter((a) => a.type === "thread").map((a) => `<div class="msg user pending"><div class="who"><span class="spin"></span>you · sending</div><div class="text">${md(a.text)}</div></div>`).join("")
-    + (s.thread || []).map((t, i) => `<div class="msg user staged"><div class="who">you · staged</div><div class="text">${md(t)}</div>${lk ? "" : `<a href="#" class="rm" data-rm="${i}" title="Remove">×</a>`}</div>`).join("");
+  const msgs = thread.map((m) => `<div class="msg ${m.who === "agent" ? "agent" : "user"}"><div class="who">${esc(m.who)}${m.at ? " · " + timeOf(m.at) : ""}</div><div class="text">${rich(m.text)}</div></div>`).join("")
+    + pendingActions(q.id).filter((a) => a.type === "thread").map((a) => `<div class="msg user pending"><div class="who"><span class="spin"></span>you · sending</div><div class="text">${rich(a.text)}</div></div>`).join("")
+    + (s.thread || []).map((t, i) => `<div class="msg user staged"><div class="who">you · staged</div><div class="text">${rich(t)}</div>${lk ? "" : `<a href="#" class="rm" data-rm="${i}" title="Remove">×</a>`}</div>`).join("");
   const rec = q.rec || {};
   let explore = "";
   if (q.explore && Array.isArray(q.explore.rows) && q.explore.rows.length) {
@@ -863,9 +937,9 @@ function renderAside() {
 function renderFeedback(aside) {
   const v = visual(); const lk = locked(); const d = local.drafts.__visual || {};
   const thread = Array.isArray(v.thread) ? v.thread : [];
-  const msgs = thread.map((m) => `<div class="msg ${m.who === "agent" ? "agent" : "user"}"><div class="who">${esc(m.who)}${m.at ? " · " + timeOf(m.at) : ""}</div><div class="text">${md(m.text)}</div></div>`).join("")
-    + pendingOfType("visual-feedback").map((a) => `<div class="msg user pending"><div class="who"><span class="spin"></span>you · sending</div><div class="text">${md(a.text)}</div></div>`).join("")
-    + local.vfeedback.map((t, i) => `<div class="msg user staged"><div class="who">you · staged</div><div class="text">${md(t)}</div>${lk ? "" : `<a href="#" class="rm" data-rmf="${i}" title="Remove">×</a>`}</div>`).join("");
+  const msgs = thread.map((m) => `<div class="msg ${m.who === "agent" ? "agent" : "user"}"><div class="who">${esc(m.who)}${m.at ? " · " + timeOf(m.at) : ""}</div><div class="text">${rich(m.text)}</div></div>`).join("")
+    + pendingOfType("visual-feedback").map((a) => `<div class="msg user pending"><div class="who"><span class="spin"></span>you · sending</div><div class="text">${rich(a.text)}</div></div>`).join("")
+    + local.vfeedback.map((t, i) => `<div class="msg user staged"><div class="who">you · staged</div><div class="text">${rich(t)}</div>${lk ? "" : `<a href="#" class="rm" data-rmf="${i}" title="Remove">×</a>`}</div>`).join("");
   aside.innerHTML = `
     <div class="head"><h3>Visual feedback</h3><div class="sub">${v.kind === "diagram" ? "Diagram" : "Prototype"} · v${esc(v.version)}<span class="count">${thread.length} message${thread.length === 1 ? "" : "s"}</span></div></div>
     <div class="msgs">${msgs || `<div class="empty-thread">Nothing yet. Say what is wrong or missing in the visual; the agent redraws it on the next send. If a note contradicts an answered question, that question is reopened for you.</div>`}</div>
@@ -955,8 +1029,8 @@ document.addEventListener("keydown", (e) => {
 });
 poll();
 // Message bridge for the visual. The visual runs in a sandboxed frame with an opaque origin, so
-// it cannot touch this page; it may ask for two things only: stage a feedback note (the user still
-// presses Send) or show one of its images full screen. Messages from anything but that frame are
+// it cannot touch this page; it may ask only to stage or unstage a feedback note (the user still
+// presses Send), to upload an image for a note, or to show one of its images full screen. Messages from anything but that frame are
 // ignored, and neither request sends anything to the agent.
 addEventListener("message", (e) => {
   const d = e.data;
@@ -965,6 +1039,12 @@ addEventListener("message", (e) => {
     local.vfeedback.push(d.text.trim()); commit();
   } else if (d.type === "grill-unstage" && typeof d.text === "string" && !locked()) {
     const i = local.vfeedback.lastIndexOf(d.text); if (i >= 0) { local.vfeedback.splice(i, 1); commit(); }
+  } else if (d.type === "grill-attach" && typeof d.data === "string" && /^data:image\/[\w.+-]+;base64,/.test(d.data) && d.data.length <= 16e6 && !locked()) {
+    // the frame cannot reach /attach itself (its origin is opaque), so the page uploads for it
+    const frame = e.source, id = String(d.id || "").slice(0, 64);
+    fetch(d.data).then((r) => r.blob()).then(uploadImage)
+      .then((ref) => frame.postMessage({ type: "grill-attached", id, ref }, "*"))
+      .catch((err) => frame.postMessage({ type: "grill-attached", id, error: String(err.message || err) }, "*"));
   } else if (d.type === "grill-zoom" && typeof d.src === "string" && /^data:image\/(png|jpeg|webp);base64,/.test(d.src)) {
     $("zoom-img").src = d.src; $("zoom-img").alt = $("zoom-label").textContent = String(d.label || "").slice(0, 200);
     zoomReturn = document.activeElement; $("zoom").classList.remove("actual"); $("zoom").hidden = false; $("zoom-close").focus();

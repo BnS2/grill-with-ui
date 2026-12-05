@@ -227,9 +227,17 @@ session responses or submit an accepted Send. This sandbox does not disable netw
 the [visual brief](visual-brief.md#the-file) defines the artifact's offline requirements.
 POST bodies over 1 MB on `/send` and `/theme` are refused with 413.
 
-The visual may post three messages to the page, and the page accepts them only from its own
+Any comment box on the page takes images: paste one, drop one, or use **Add image** (on a
+phone it opens the photo picker). The page scales large images to 2000 px, uploads them with
+`POST /attach` (PNG, JPEG, WebP or GIF, checked by content, at most 8 MB), and inserts
+`[image: attachments/<name>]` into the text. The file is kept in the session's `attachments/`
+folder, where the agent opens it, and the page shows the marker as a picture.
+
+The visual may post four messages to the page, and the page accepts them only from its own
 visual frame: `{type: "grill-feedback", text}` stages a visual feedback note,
-`{type: "grill-unstage", text}` removes one staged note, and `{type: "grill-zoom", src, label}`
+`{type: "grill-unstage", text}` removes one staged note, `{type: "grill-attach", id, data}`
+uploads a `data:image/…` URL and answers `{type: "grill-attached", id, ref}` (or `error`),
+and `{type: "grill-zoom", src, label}`
 shows a `data:image/png|jpeg|webp` image full screen. A note is never sent until the user
 presses Send, and feedback is refused once the grill is finished. Back the other way, the page
 posts `{type: "grill-staged", notes, locked}` to the frame when it loads and whenever the staged
