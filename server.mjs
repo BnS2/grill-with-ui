@@ -310,10 +310,10 @@ function cmdServe(o) {
   const IMAGE_TYPES = { png: "image/png", jpg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
   // Trust the bytes, not the declared type.
   const imageKind = (b) => b.length < 12 ? null
-    : b[0] === 0x89 && b.toString("latin1", 1, 4) === "PNG" ? "png"
+    : b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? "png"
     : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? "jpg"
     : b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP" ? "webp"
-    : b.toString("latin1", 0, 4) === "GIF8" ? "gif" : null;
+    : /^GIF8[79]a$/.test(b.toString("latin1", 0, 6)) ? "gif" : null;
   // Closing the socket while the client is still writing makes the kernel reset the connection
   // and the client never sees the 413. So the rest is read and dropped (never kept), and a
   // client still sending 2 s later is cut off.

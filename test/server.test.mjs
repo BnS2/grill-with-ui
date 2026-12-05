@@ -213,7 +213,11 @@ test("serve: /attach stores an image once under its hash, serves it back, and re
   assert.equal((await up(png, { origin: "http://evil.example" })).status, 403);
   assert.equal((await up(png, { origin: "null" })).status, 403, "the visual frame cannot upload directly");
   assert.equal((await up(Buffer.concat([png, Buffer.alloc(8 * 1024 * 1024)]))).status, 413);
-  for (const bad of ["attachments/../state.json", "attachments/x.png", "attachments/" + "a".repeat(16) + ".png"]) assert.equal((await fetch(s.ready.url + bad)).status, 404, bad);
+  assert.equal((await up(Buffer.concat([Buffer.from("\x89PNG"), Buffer.alloc(64)]))).status, 415, "a partial PNG signature is not a PNG");
+  assert.equal((await up(Buffer.concat([Buffer.from("GIF8xx"), Buffer.alloc(64)]))).status, 415, "GIF needs GIF87a or GIF89a");
+  // raw requests: fetch would normalize the dot segments before they reach the server
+  for (const bad of ["/attachments/../state.json", "/attachments/..%2Fstate.json", "/attachments/x.png", "/attachments/" + "a".repeat(16) + ".png"])
+    assert.equal((await raw(s.ready.url, { path: bad })).status, 404, bad);
 });
 
 // A raw request: fetch cannot set Host (it is a forbidden header), which is exactly what a

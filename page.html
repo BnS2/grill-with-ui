@@ -175,6 +175,7 @@
   .att-row button { font-size: 13px; padding: 6px 10px; }
   .att-row img { height: 44px; border-radius: 6px; border: 1px solid var(--rule); }
   .att-row .err { color: var(--ink-2); }
+  body.uploading #send, body.uploading #stage-text, body.uploading #stage-thread, body.uploading #stage-feedback { opacity: .5; pointer-events: none; }
   .msg a.att, .staged-line a.att { display: inline-block; margin: 4px 0; }
   .msg a.att img, .staged-line a.att img { max-width: min(100%, 320px); max-height: 220px; border-radius: 8px; border: 1px solid var(--rule); display: block; }
   button { font-family: var(--sans); font-weight: 500; font-size: 14px; padding: 9px 14px; border-radius: 8px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); cursor: pointer; white-space: nowrap; }
@@ -414,14 +415,17 @@ const withToken = (p) => LAN_TOKEN ? p + (p.includes("?") ? "&" : "?") + "t=" + 
 const IMG_REF = /\[image: (attachments\/[a-f0-9]{16}\.(?:png|jpg|webp|gif))\]/g;
 const rich = (s) => md(s).replace(IMG_REF, (_, ref) => { const u = esc(withToken("/" + ref)); return `<a class="att" href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="Attached image" loading="lazy"></a>`; });
 async function shrinkImage(blob) {
-  // Screenshots stay sharp as PNG; anything big is scaled to 2000 px on its long side.
+  // GIF and WebP may be animated, and redrawing keeps only the first frame: send them as they are.
+  if (/^image\/(gif|webp)$/.test(blob.type)) return blob;
   let bmp; try { bmp = await createImageBitmap(blob); } catch { return blob; } // e.g. HEIC on a browser that cannot decode it: let the server decide
   const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
-  if (scale === 1 && blob.size <= 1.5 * 1024 * 1024 && /^image\/(png|jpeg|webp|gif)$/.test(blob.type)) return blob;
+  if (scale === 1 && blob.size <= 1.5 * 1024 * 1024 && /^image\/(png|jpeg)$/.test(blob.type)) return blob;
   const c = document.createElement("canvas"); c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
-  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-  const png = await new Promise((r) => c.toBlob(r, "image/png"));
-  return png && png.size <= 1.5 * 1024 * 1024 ? png : await new Promise((r) => c.toBlob(r, "image/jpeg", 0.85));
+  const g = c.getContext("2d");
+  // A PNG (screenshots, transparency) stays PNG; a photo becomes JPEG on white, since JPEG has no alpha.
+  if (blob.type === "image/png") { g.drawImage(bmp, 0, 0, c.width, c.height); return await new Promise((r) => c.toBlob(r, "image/png")); }
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+  return await new Promise((r) => c.toBlob(r, "image/jpeg", 0.85));
 }
 async function uploadImage(blob) {
   const r = await fetch(withToken("/attach"), { method: "POST", headers: { "content-type": "application/octet-stream" }, body: await shrinkImage(blob) });
@@ -429,19 +433,28 @@ async function uploadImage(blob) {
   if (!r.ok || !j.ref) throw new Error(j.error || "upload failed");
   return j.ref;
 }
+// While any image is uploading, staging and Send wait, so no note leaves without its picture.
+let uploading = 0;
+const setUploading = (d) => { uploading += d; document.body.classList.toggle("uploading", uploading > 0); };
+// The page re-renders on every poll, so the box an upload started in may have been replaced by
+// a new one with the same id (the draft carries over): write into whichever is live now.
+const liveBox = (ta) => (ta.isConnected ? ta : (ta.id && document.getElementById(ta.id)) || null);
 function insertRef(ta, ref) {
+  ta = liveBox(ta); if (!ta) return false;
   const at = ta.selectionStart ?? ta.value.length, before = ta.value.slice(0, at), after = ta.value.slice(at);
   const piece = (before && !before.endsWith("\n") ? "\n" : "") + `[image: ${ref}]` + (after.startsWith("\n") ? "" : "\n");
   ta.value = before + piece + after; ta.selectionStart = ta.selectionEnd = (before + piece).length;
   ta.dispatchEvent(new Event("input", { bubbles: true })); refreshAttRow(ta);
+  return true;
 }
 async function attachFiles(ta, files) {
   const imgs = [...files].filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name || ""));
-  const row = attRow(ta), note = row.querySelector(".note");
   for (const f of imgs) {
-    note.className = "note"; note.textContent = "Uploading image…";
-    try { insertRef(ta, await uploadImage(f)); note.textContent = ""; }
-    catch (e) { note.className = "note err"; note.textContent = "Image not added: " + e.message; }
+    const say = (cls, text) => { const live = liveBox(ta); if (live) { const n = attRow(live).querySelector(".note"); n.className = cls; n.textContent = text; } };
+    say("note", "Uploading image…"); setUploading(1);
+    try { const ref = await uploadImage(f); if (insertRef(ta, ref)) say("note", ""); else say("note err", "Image not added: its comment box closed while it uploaded."); }
+    catch (e) { say("note err", "Image not added: " + e.message); }
+    finally { setUploading(-1); }
   }
 }
 function attRow(ta) {
@@ -564,7 +577,7 @@ function onState() {
 // ---- staging ----
 const st = (id) => (local.staged[id] = local.staged[id] || {});
 const prune = (id) => { const s = local.staged[id]; if (s && !s.answer && !s.defer && !s.reopen && !(s.thread && s.thread.length)) delete local.staged[id]; };
-function stageAnswer(id, answer) { const s = st(id); s.answer = answer; delete s.defer; delete s.reopen; commit(); }
+function stageAnswer(id, answer) { if (uploading) return; const s = st(id); s.answer = answer; delete s.defer; delete s.reopen; commit(); }
 // Clicking an option of a multi question toggles it in the staged set. The set starts from
 // what is staged, else from the recorded answer, so changing an answer edits it instead of
 // starting over. An emptied set unstages the answer.
@@ -580,7 +593,7 @@ function stageKeys(q, keys) {
   const sorted = keys.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b));
   stageAnswer(q.id, { kind: sameKeys(sorted, recKeys(q)) ? "accept" : "option", options: sorted });
 }
-function stageThread(id, text) { const s = st(id); (s.thread = s.thread || []).push(text); if (local.drafts[id]) delete local.drafts[id].thread; commit(); }
+function stageThread(id, text) { if (uploading) return; const s = st(id); (s.thread = s.thread || []).push(text); if (local.drafts[id]) delete local.drafts[id].thread; commit(); }
 function stageDefer(id) { const s = st(id); s.defer = true; delete s.answer; delete s.reopen; commit(); }
 function stageReopen(id) { const s = st(id); s.reopen = true; delete s.answer; delete s.defer; commit(); }
 function clearStaged(id) { const s = local.staged[id]; if (s) { delete s.answer; delete s.defer; delete s.reopen; prune(id); } commit(); }
@@ -643,7 +656,7 @@ function carryTyped() {
   }
   commit();
 }
-function stageFeedback(text) { local.vfeedback.push(text); if (local.drafts.__visual) delete local.drafts.__visual.thread; commit(); }
+function stageFeedback(text) { if (uploading) return; local.vfeedback.push(text); if (local.drafts.__visual) delete local.drafts.__visual.thread; commit(); }
 function removeFeedback(i) { local.vfeedback.splice(i, 1); commit(); }
 function buildActions() {
   const out = [];
@@ -680,7 +693,7 @@ async function post(actions) {
   if (!j.ok) $("send-why").textContent = "Send failed: " + (j.error || (r && r.status) || "no server");
   return j.ok ? j : null;
 }
-async function send() {
+async function send() { if (uploading) return;
   const { disabled } = sendState(); if (disabled) return;
   carryTyped();
   const actions = buildActions();
