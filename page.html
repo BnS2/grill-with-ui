@@ -175,6 +175,8 @@
   .att-row button { font-size: 13px; padding: 6px 10px; }
   .att-row img { height: 44px; border-radius: 6px; border: 1px solid var(--rule); }
   .att-row .err { color: var(--ink-2); }
+  .figs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 18px; font-size: 13px; color: var(--ink-3); }
+  .figs button { font-size: 13px; padding: 6px 12px; min-height: 36px; }
   body.uploading #send, body.uploading #stage-text, body.uploading #stage-thread, body.uploading #stage-feedback { opacity: .5; pointer-events: none; }
   .msg a.att, .staged-line a.att { display: inline-block; margin: 4px 0; }
   .msg a.att img, .staged-line a.att img { max-width: min(100%, 320px); max-height: 220px; border-radius: 8px; border: 1px solid var(--rule); display: block; }
@@ -618,6 +620,12 @@ function settleView() {
 // height in step without moving the page.
 new ResizeObserver(() => { if (narrow()) measureChrome(); }).observe(document.querySelector("footer"));
 new ResizeObserver(() => { if (narrow()) measureChrome(); }).observe(document.querySelector("header"));
+// A question's Look at buttons open the visual on the figure it names (the visual scrolls to the
+// figure whose label matches and highlights it; a visual without that message just opens).
+function showFigure(label) {
+  local.view = "visualize"; commit();
+  requestAnimationFrame(() => requestAnimationFrame(() => { const w = $("visual-frame").contentWindow; if (w) w.postMessage({ type: "grill-show", label }, "*"); }));
+}
 // The visual mirrors the staged feedback notes (its own boards' comments with Undo); this page stays the only owner.
 let sentLocked = null;
 function syncVisual() { const w = $("visual-frame").contentWindow; sentLocked = locked(); if (w) w.postMessage({ type: "grill-staged", notes: local.vfeedback.slice(), locked: sentLocked }, "*"); }
@@ -904,11 +912,13 @@ function renderMain() {
       ${pill}
       <div class="title-row"><h2>${esc(q.title)}</h2>${exploreBtn}</div>
       <p class="body">${md(q.body)}</p>
+      ${(q.figures || []).length && hasVisual() ? `<div class="figs"><span>Look at:</span>${q.figures.map((f) => `<button type="button" data-fig="${esc(f)}" title="Show this in the visual">${esc(f)} →</button>`).join("")}</div>` : ""}
       ${opts && isMulti(q) ? `<p class="multi-hint">Pick one or more</p>` : ""}
       ${opts ? `<ul class="opts">${opts}</ul>` : ""}
       ${why}${stagedLine}${controls}
     </article>`;
   main.querySelectorAll("[data-go]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); if (byId(a.dataset.go)) { selected = a.dataset.go; render(); } }));
+  main.querySelectorAll("[data-fig]").forEach((b) => (b.onclick = () => showFigure(b.dataset.fig)));
   if (lk) return;
   main.querySelectorAll(".opt:not(.text-answer)").forEach((o) => (o.onclick = (e) => { if (e.target.closest("a")) return; if (isMulti(q)) toggleOption(q, o.dataset.opt); else stageAnswer(q.id, { kind: o.dataset.opt === rec.option ? "accept" : "option", option: o.dataset.opt }); }));
   const ar = $("accept-rec"); if (ar) ar.onclick = (e) => { e.preventDefault(); stageKeys(q, recKeys(q)); };

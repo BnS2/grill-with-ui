@@ -239,7 +239,8 @@ visual frame: `{type: "grill-feedback", text}` stages a visual feedback note,
 uploads a `data:image/…` URL and answers `{type: "grill-attached", id, ref}` (or `error`),
 and `{type: "grill-zoom", src, label}`
 shows a `data:image/png|jpeg|webp` image full screen. A note is never sent until the user
-presses Send, and feedback is refused once the grill is finished. Back the other way, the page
+presses Send, and feedback is refused once the grill is finished. Back the other way, the page posts `{type: "grill-show", label}` when a question's **Look at**
+button opens the visual, so a visual can scroll to and highlight the figure with that label, and the page
 posts `{type: "grill-staged", notes, locked}` to the frame when it loads and whenever the staged
 notes or the finished state change. A visual made of exported design boards uses these for a
 comment box under each board with Undo, and a full-screen view on tap.

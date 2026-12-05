@@ -1287,3 +1287,10 @@ test("serve --open: no opener (headless) or a failing one leaves one stderr note
     assert.equal(JSON.parse(await s.out.nth(2)).seq, 1, `${why}: stdout untouched`);
   }
 });
+
+test("patch: figures names the visual's figures a question is about; it must be strings", () => {
+  const session = seeded();
+  applied(session, { questions: [{ id: "q1", round: 1, title: "T", rec: { option: "A", why: "w" }, figures: ["Q1 · Move to menu"] }] });
+  assert.deepEqual(stateOf(session).questions[0].figures, ["Q1 · Move to menu"]);
+  rejected(session, { questions: [{ id: "q1", figures: "Q1 · Move to menu" }] }, /figures must be an array of figure labels/);
+});

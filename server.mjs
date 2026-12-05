@@ -745,6 +745,7 @@ function validateState(s) {
     check(q, "multi", bool, `${w}.multi must be true or false`);
     check(q, "body", str, `${w}.body must be a string`);
     check(q, "deps", strs, `${w}.deps must be an array of question ids`);
+    check(q, "figures", strs, `${w}.figures must be an array of figure labels`);
     check(q, "options", (v) => Array.isArray(v) && v.every((x) => isObj(x) && str(x.k) && (!("text" in x) || str(x.text))),
       `${w}.options must be an array of {"k","text"} with string k and text`);
     check(q, "level", (v) => LEVELS.includes(v), `${w}.level must be one of ${LEVELS.join("|")}`);
