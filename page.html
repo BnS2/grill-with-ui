@@ -285,6 +285,15 @@
     .dot.working { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; }
     #finish.ready { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; }
   }
+  /* Full-screen view of one image from the visual (see the message bridge in the script). */
+  #zoom { position: fixed; inset: 0; z-index: 50; background: #000; display: flex; flex-direction: column; }
+  #zoom[hidden] { display: none; }
+  #zoom .bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; color: #fff; font: 14px var(--sans); }
+  #zoom .bar b { flex: 1; font-weight: 600; }
+  #zoom .bar button { background: #27272a; color: #fff; border-color: #52525b; }
+  #zoom .pane { flex: 1; overflow: auto; display: flex; align-items: center; }
+  #zoom img { display: block; width: 100%; height: auto; margin: auto; cursor: zoom-in; }
+  #zoom.actual .pane { align-items: flex-start; } #zoom.actual img { width: auto; max-width: none; cursor: zoom-out; }
 </style>
 </head>
 <body>
@@ -314,6 +323,7 @@
 </header>
 <nav id="nav"><div class="empty">Connecting…</div></nav>
 <main id="main"></main>
+<div id="zoom" hidden role="dialog" aria-modal="true" aria-label="Full-screen view"><div class="bar"><b id="zoom-label"></b><span>Tap image: actual size</span><button type="button" id="zoom-close">Close</button></div><div class="pane"><img id="zoom-img" alt=""></div></div>
 <section id="visual"><div id="visual-strip"></div><div id="visual-wait" hidden><span class="spin"></span>Drawing the first version…</div><iframe id="visual-frame" title="Visual" sandbox="allow-scripts"></iframe></section>
 <aside id="aside"></aside>
 <footer>
@@ -891,6 +901,23 @@ document.addEventListener("keydown", (e) => {
   send();
 });
 poll();
+// Message bridge for the visual. The visual runs in a sandboxed frame with an opaque origin, so
+// it cannot touch this page; it may ask for two things only: stage a feedback note (the user still
+// presses Send) or show one of its images full screen. Messages from anything but that frame are
+// ignored, and neither request sends anything to the agent.
+addEventListener("message", (e) => {
+  const d = e.data;
+  if (e.source !== $("visual-frame").contentWindow || !d || typeof d !== "object") return;
+  if (d.type === "grill-feedback" && typeof d.text === "string" && d.text.trim() && d.text.length <= 4000 && !locked()) {
+    local.vfeedback.push(d.text.trim()); commit();
+  } else if (d.type === "grill-zoom" && typeof d.src === "string" && /^data:image\/(png|jpeg|webp);base64,/.test(d.src)) {
+    $("zoom-img").src = d.src; $("zoom-img").alt = $("zoom-label").textContent = String(d.label || "").slice(0, 200);
+    $("zoom").classList.remove("actual"); $("zoom").hidden = false; $("zoom-close").focus();
+  }
+});
+$("zoom-img").onclick = () => $("zoom").classList.toggle("actual");
+$("zoom-close").onclick = () => { $("zoom").hidden = true; $("zoom-img").removeAttribute("src"); };
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("zoom").hidden) $("zoom-close").onclick(); });
 </script>
 </body>
 </html>

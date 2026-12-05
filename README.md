@@ -227,6 +227,13 @@ session responses or submit an accepted Send. This sandbox does not disable netw
 the [visual brief](visual-brief.md#the-file) defines the artifact's offline requirements.
 POST bodies over 1 MB on `/send` and `/theme` are refused with 413.
 
+The visual may post two messages to the page, and the page accepts them only from its own
+visual frame: `{type: "grill-feedback", text}` stages a visual feedback note (it is never sent
+until the user presses Send, and is refused once the grill is finished), and
+`{type: "grill-zoom", src, label}` shows a `data:image/png|jpeg|webp` image full screen. A
+visual made of exported design boards uses them for a comment box under each board and a
+full-screen view on tap.
+
 `GRILL_HOME` overrides `~/.grill-with-ui`.
 
 ## Tests
