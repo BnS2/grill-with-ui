@@ -172,7 +172,11 @@ described there, then return to listening.
 1. Patch `{ "agent": { "status": "working" } }` (the page disables Send while you work and
    counts the working time from the `since` the server stamps).
 2. Work through each item of `actions` in order, collecting its changes for the step 6
-   patch (every item but `finish` names a question id `q`):
+   patch (every item but `finish` names a question id `q`). Any text may carry images the
+   user pasted or picked, as `[image: attachments/<name>]`: open each one from
+   `<session>/attachments/<name>` before acting on the text, and treat what it shows as
+   part of the user's message. Copy the marker unchanged into `thread` or `answer.text` so
+   the page keeps showing the picture.
    - `answer` → set that question's `answer` (`kind` accept|option|text, plus `option`,
      `options`, or `text`, copied as the send gives them) and `status: "answered"`. On a
      `multi` question the send carries `options`, the picked letters in order, and `accept`

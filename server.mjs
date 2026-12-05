@@ -289,17 +289,31 @@ function cmdServe(o) {
   // or hostile client from growing this process without bound. Rejects with TOO_LARGE.
   const MAX_BODY = 1024 * 1024;
   const TOO_LARGE = Symbol("too large");
-  const readBody = (req) => new Promise((resolve, reject) => {
-    if (Number(req.headers["content-length"]) > MAX_BODY) return reject(TOO_LARGE);
+  const readBytes = (req, max) => new Promise((resolve, reject) => {
+    if (Number(req.headers["content-length"]) > max) return reject(TOO_LARGE);
     const chunks = []; let n = 0;
     req.on("data", (c) => {
       n += c.length;
-      if (n > MAX_BODY) { req.removeAllListeners("data"); reject(TOO_LARGE); return; }
+      if (n > max) { req.removeAllListeners("data"); reject(TOO_LARGE); return; }
       chunks.push(c);
     });
-    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("end", () => resolve(Buffer.concat(chunks)));
     req.on("error", reject);
   });
+  const readBody = (req) => readBytes(req, MAX_BODY).then((b) => b.toString("utf8"));
+  // Images the user attaches to a comment (pasted, dropped or picked on a phone). The page shrinks
+  // them first, so 8 MB is a ceiling, not a target. Each is stored once under its content hash in
+  // the session's attachments/ folder, and the comment carries `[image: attachments/<name>]`.
+  const MAX_IMAGE = 8 * 1024 * 1024;
+  const attachDir = path.join(session, "attachments");
+  const ATTACHMENT = /^[a-f0-9]{16}\.(png|jpg|webp|gif)$/;
+  const IMAGE_TYPES = { png: "image/png", jpg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
+  // Trust the bytes, not the declared type.
+  const imageKind = (b) => b.length < 12 ? null
+    : b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) ? "png"
+    : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? "jpg"
+    : b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP" ? "webp"
+    : /^GIF8[79]a$/.test(b.toString("latin1", 0, 6)) ? "gif" : null;
   // Closing the socket while the client is still writing makes the kernel reset the connection
   // and the client never sees the 413. So the rest is read and dropped (never kept), and a
   // client still sending 2 s later is cut off.
@@ -370,6 +384,28 @@ function cmdServe(o) {
       fs.appendFileSync(events, line + "\n");
       process.stdout.write(line + "\n"); // this is what wakes the agent
       return json(res, 200, { ok: true, seq });
+    }
+    if (req.method === "POST" && pathname === "/attach") {
+      if (!originOk(req, u)) return json(res, 403, { error: "cross-origin request rejected" });
+      let bytes;
+      try { bytes = await readBytes(req, MAX_IMAGE); } catch (e) {
+        if (e !== TOO_LARGE) return json(res, 400, { error: "could not read the image" });
+        req.resume(); setTimeout(() => { if (!req.complete) req.socket.destroy(); }, 2000).unref();
+        return json(res, 413, { error: "image too large (limit 8 MB)" });
+      }
+      const kind = imageKind(bytes);
+      if (!kind) return json(res, 415, { error: "only PNG, JPEG, WebP or GIF images" });
+      const name = crypto.createHash("sha256").update(bytes).digest("hex").slice(0, 16) + "." + kind;
+      fs.mkdirSync(attachDir, { recursive: true });
+      const file = path.join(attachDir, name);
+      if (!fs.existsSync(file)) { fs.writeFileSync(file + ".tmp", bytes); fs.renameSync(file + ".tmp", file); }
+      return json(res, 200, { ok: true, ref: "attachments/" + name, path: file });
+    }
+    if (req.method === "GET" && pathname.startsWith("/attachments/")) {
+      const name = pathname.slice("/attachments/".length);
+      const file = path.join(attachDir, name);
+      if (!ATTACHMENT.test(name) || !fs.existsSync(file)) return json(res, 404, { error: "no such attachment" });
+      return send(res, 200, fs.readFileSync(file), IMAGE_TYPES[name.split(".")[1]], { "x-content-type-options": "nosniff", "content-security-policy": "sandbox" });
     }
     if (req.method === "POST" && pathname === "/theme") {
       if (!originOk(req, u)) return json(res, 403, { error: "cross-origin request rejected" });
