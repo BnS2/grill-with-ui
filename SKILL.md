@@ -61,10 +61,14 @@ The patch is shaped like `state.json` (schema at the end):
 - `null` deletes a key, at any level: `"answer": null`, `"drawing": null`, `"visual": null`.
 - `agent` and `visual` merge one level: keys you give replace those keys; the rest stay.
 - `questions` is keyed by `id`. A known id merges one level: each field you give replaces
-  that field whole (`rec`, `answer`, `options`, `deps`, `explore`). An unknown id is a new
+  that field whole (`rec`, `answer`, `options`, `deps`, `figures`, `explore`). An unknown id is a new
   question, appended; it needs `round`, `title`, and `rec` (give `body` and `options` too);
   `status: "open"`, `deps: []`, `options: []`, `thread: []`, `durable: false`, and
-  `updated: false` are filled in (`level` is not: give it). An unknown id without `title` is
+  `updated: false` are filled in (`level` is not: give it). `figures` lists the labels of the
+  visual's figures the question is about (a board or a `--compare` pair, labelled exactly as in
+  the visual); the page shows a **Look at** button for each that opens the visual and asks it
+  (`grill-show`) to scroll to that figure. A board visual does; a drawn visual that does not
+  handle the message just opens. Give it whenever the question's body points at the visual. An unknown id without `title` is
   an error, not a new question (ids are case-sensitive: `q7`, never `Q7`).
 - `thread` (on a question and on `visual`) and `visual.queued` append: list only the new
   messages or bullets.
@@ -530,6 +534,7 @@ below. For the Your-call rule, see Interview method; when changing a rated quest
   "axes": [{ "key": "ux", "name": "User experience" }, …],     // optional; absent = ux, correct, risk, cost
   "questions": [{
     "id": "q7", "round": 4, "deps": ["q2"], "title": "…", "body": "…",
+    "figures": ["Q7 · Retry menu"],                             // optional: visual figure labels; one Look at button each
     "level": "skim|check|careful|yours", "levelReason": "high stakes, close call",  // levelReason required with level
     "options": [{ "k": "A", "text": "…", "ratings": { "ux": "good|mixed|poor|na", … } }],  // keys from axes; none on "yours"
     "multi": false,                                             // true: any number of options may be picked
