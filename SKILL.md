@@ -296,10 +296,13 @@ know where it lands from the grill; include that context in any subagent brief.
 project's own boards, not a drawing. Export the boards the questions cite as image files,
 without passing them through the conversation, and build `visual.html` from them (Threadkeep's
 `grill-me/scripts/boards-visual.mjs` does this and keeps the per-board comments and full-screen
-view of the [visual bridge](README.md)); set `visual.kind` to `prototype`. Build it when the
-grill starts, without waiting for Visualize, and name the boards in each question. Visualize,
-Regenerate or visual feedback then means re-exporting those boards and rebuilding, not
-drawing. A user's rule to use the design tool instead of a sketch never means showing nothing.
+view of the [visual bridge](README.md)); no subagent is needed. Do it right after Start,
+without waiting for Visualize, and publish it as version 1 so the page shows it:
+`patch` with `{"visual": {"kind": "prototype", "version": 1, "thread": [], "stale": false}}`.
+Name the boards in each question. From then on Visualize only switches to the visual; a
+board is re-exported and the visual rebuilt (with `version` raised by one) on Regenerate,
+on visual feedback, or when a board changes in the design source. A user's rule to use the
+design tool instead of a sketch never means showing nothing.
 
 **By default you never write `visual.html` yourself; a subagent draws it.** The file runs to hundreds
 of lines and is redrawn many times over a grill. Drawing it here would fill this session's
@@ -309,7 +312,8 @@ in `$SKILL/visual-brief.md`; the subagent reads them, you do not repeat them. Se
 [Subagent or inline](#subagent-or-inline) for when you draw the file yourself.
 
 Draw only for the first Visualize click, Regenerate, explicit visual feedback, or the
-Finish reconcile. A requested redraw brings the visual up to date with **all** current
+Finish reconcile (a board visual, above, is also built at Start and rebuilt
+when a board changes). A requested redraw brings the visual up to date with **all** current
 questions, including changes accumulated since its last version, not just the triggering
 send. Ordinary interview turns only mark an affected visual stale.
 
