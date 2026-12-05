@@ -93,7 +93,7 @@ node $SKILL/server.mjs patch --session <session> <<'GRILL_PATCH'
       { "who": "user", "text": "Why not keep staged answers in localStorage?", "at": "2026-09-18T21:39:58Z" },
       { "who": "agent", "text": "localStorage is per browser profile, so a second browser or a cleared profile loses them. The session folder survives both, at the cost of one more file." } ] },
     { "id": "q7", "round": 4, "deps": ["q2"], "title": "Who owns the retry budget?",
-      "body": "With the server-side queue settled in Q2, retries need an owner.",
+      "body": "Q2 (this grill) put the job queue on the server, not in the browser, so retries need an owner there.",
       "level": "check", "levelReason": "high stakes, clear answer",
       "options": [ { "k": "A", "text": "Each queue row counts its own retries",
                      "ratings": { "ux": "good", "correct": "good", "risk": "mixed", "cost": "good" } },
@@ -283,6 +283,12 @@ decisions in order:
   asking, and mention what you found in the next question's body.
 - Maintain `terms` as vocabulary settles: `term`, one-sentence `def`, and `avoid` (words
   not to use for it). Use the terms consistently in later questions.
+- Write each question so a reader who saw none of the earlier work can answer it. When a
+  `body` or option refers to an earlier decision, record entry, ticket or document by its
+  label (such as L5 or Q2), say in the same sentence what that label settled and where it is
+  recorded, for example "L5 (locked in the earlier settings grill: the summary line stays as
+  written; `plans/settings-grill.md`)". Define a project term in `terms` before the first
+  question that uses it.
 - Set `durable: true` on a question whose decision passes all three gates: hard to reverse,
   surprising without context, a real trade-off. Everything else is a routine choice.
   `durable` shapes only the doc (see Finish); the page shows the level, never `durable`.
