@@ -230,7 +230,7 @@ POST bodies over 1 MB on `/send` and `/theme` are refused with 413.
 The visual may post two messages to the page, and the page accepts them only from its own
 visual frame: `{type: "grill-feedback", text}` stages a visual feedback note (it is never sent
 until the user presses Send, and is refused once the grill is finished), and
-`{type: "grill-zoom", src, label}` shows a `data:image/png|jpeg|webp` image full screen. A
+`{type: "grill-zoom", src, label}` shows a `data:image/png|jpeg|webp` image full screen. Back the other way, the page posts `{type: "grill-staged", notes, locked}` to the frame on every change, and the frame may post `{type: "grill-unstage", text}` to remove one staged note, so a board can list its own unsent comments with Undo. A
 visual made of exported design boards uses them for a comment box under each board and a
 full-screen view on tap.
 
