@@ -2,7 +2,7 @@
 <html lang="en" data-theme="__GRILL_THEME__">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>grill</title>
 <style>
   :root {
@@ -40,7 +40,8 @@
   #banner { grid-row: 1; grid-column: 1 / -1; display: none; padding: 9px 24px; font-size: 14px; background: var(--warn-soft); color: var(--accent); border-bottom: 1px solid var(--rule); }
   #banner.show { display: block; } #banner.done { background: var(--ok-soft); color: var(--ok); }
 
-  header { grid-row: 2; grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; padding: 12px 24px; border-bottom: 1px solid var(--rule); background: var(--panel); position: relative; }
+  header { grid-row: 2; grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 14px 28px; border-bottom: 1px solid var(--rule); background: var(--panel); position: relative; }
+  #hdr-more { display: none; }
   header h1 { font-family: var(--serif); font-weight: 500; font-size: 20px; margin: 0; }
   header .path { color: var(--ink-3); font-size: 13px; }
   #intent { display: none; flex-basis: 100%; order: 10; font-size: 14px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -59,7 +60,7 @@
   header.working #progress { display: block; }
   #progress::after { content: ""; position: absolute; top: 0; bottom: 0; width: 30%; background: var(--stage); animation: slide 1.4s ease-in-out infinite; }
   @keyframes slide { from { left: -30%; } to { left: 100%; } }
-  #levels-toggle, #terms-toggle, #visualize { font-size: 12px; padding: 4px 10px; }
+  #levels-toggle, #terms-toggle, #visualize { font-size: 13px; padding: 6px 12px; }
   #theme-toggle { display: inline-flex; align-items: center; padding: 4px 8px; }
   #theme-toggle svg { display: none; width: 15px; height: 15px; }
   #theme-toggle[data-mode="system"] .i-system, #theme-toggle[data-mode="light"] .i-light, #theme-toggle[data-mode="dark"] .i-dark { display: block; }
@@ -89,10 +90,10 @@
   .lvc-careful { color: var(--careful); } .lvc-yours { color: var(--taste); } .lvc-check { color: var(--stage); } .lvc-skim { color: var(--ink-3); }
 
   nav { grid-row: 3; grid-column: 1; border-right: 1px solid var(--rule); overflow-y: auto; padding: 10px 0 24px; }
-  nav .note { margin: 6px 14px 4px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; font-size: 13px; color: var(--ink-2); }
+  nav .note { margin: 8px 16px 6px; padding: 12px 14px; line-height: 1.5; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; font-size: 13px; color: var(--ink-2); }
   nav .round { padding: 16px 20px 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); display: flex; justify-content: space-between; }
   nav .round.current { color: var(--accent); }
-  .item { display: grid; grid-template-columns: 30px 1fr auto; gap: 0 8px; align-items: baseline; padding: 8px 20px; cursor: pointer; }
+  .item { display: grid; grid-template-columns: 30px 1fr auto; gap: 0 8px; align-items: baseline; padding: 10px 20px; cursor: pointer; }
   .item:hover { background: var(--hover); }
   .item.selected { background: var(--panel); box-shadow: inset 3px 0 0 var(--accent); }
   .item .id { font-size: 12px; color: var(--ink-3); }
@@ -108,7 +109,7 @@
   /* Visualize view: the list and card columns give way to the visual; the right panel becomes its feedback. */
   #visual { grid-row: 3; grid-column: 1 / 3; display: none; grid-template-rows: auto 1fr; min-height: 0; background: var(--panel); }
   body.visualize #visual { display: grid; } body.visualize nav, body.visualize main { display: none; }
-  #visual-strip { display: flex; align-items: center; gap: 14px; padding: 8px 24px; border-bottom: 1px solid var(--rule); font-size: 13px; color: var(--ink-2); background: var(--bg); }
+  #visual-strip { display: flex; align-items: center; gap: 14px; padding: 10px 28px; border-bottom: 1px solid var(--rule); font-size: 13px; color: var(--ink-2); background: var(--bg); }
   #visual-strip .kind { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
   #visual-strip .ver { color: var(--ink-3); } #visual-strip .ver b { color: var(--ink-2); font-weight: 600; }
   #visual-stale { color: var(--stage); font-size: 12px; }
@@ -136,8 +137,8 @@
   .card .body { font-size: 15px; color: var(--ink-2); max-width: 62ch; margin: 0; white-space: pre-line; }
   .card .body code, .opt code, .why code, .msg .text code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; background: var(--hover); padding: 1px 5px; border-radius: 4px; }
   .card .body a, .opt a, .why a, .msg .text a { color: var(--accent); }
-  .opts { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 8px; }
-  .opt { display: grid; grid-template-columns: 28px 1fr auto; gap: 12px; align-items: start; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); cursor: pointer; }
+  .opts { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 10px; }
+  .opt { display: grid; grid-template-columns: 28px 1fr auto; gap: 12px; align-items: start; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); cursor: pointer; }
   .opt .check { width: 20px; height: 20px; color: var(--ok); visibility: hidden; align-self: center; }
   .opt .check svg, .mark svg { display: block; width: 100%; height: 100%; }
   .opt .check path, .mark path { stroke: var(--on-fill); }
@@ -146,7 +147,7 @@
   .opt.rec { border-color: var(--accent); } .opt.rec .k { color: var(--accent); }
   .opt .tag { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin-bottom: 2px; }
   .opt.lean { border-color: var(--taste); } .opt.lean .k, .opt.lean .tag { color: var(--taste); }
-  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .chip { font-size: 11.5px; line-height: 1; padding: 4px 8px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; }
   .chip.g { background: var(--chip-g-bg); color: var(--chip-g-ink); border-color: var(--chip-g-line); }
   .chip.x { background: var(--chip-x-bg); color: var(--chip-x-ink); border-color: var(--chip-x-line); }
@@ -161,7 +162,7 @@
   .locked .opt { cursor: default; } .locked .opt:hover { border-color: var(--rule); }
   .multi-hint { margin: 16px 0 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
   .multi-hint + .opts { margin-top: 8px; }
-  .why { margin: 14px 0 0; font-size: 14px; color: var(--ink-2); white-space: pre-line; } .why b { color: var(--accent); font-weight: 600; }
+  .why { margin: 18px 0 0; font-size: 14px; color: var(--ink-2); white-space: pre-line; } .why b { color: var(--accent); font-weight: 600; }
   .why.lean b { color: var(--taste); } .note-taste { margin: 10px 0 0; font-size: 13px; color: var(--taste); }
   .staged-line { margin-top: 10px; font-size: 14px; color: var(--stage); } .staged-line a { color: var(--ink-3); font-size: 12px; margin-left: 8px; }
   .pending-line { margin-top: 10px; font-size: 14px; color: var(--stage); display: flex; align-items: center; gap: 8px; }
@@ -197,9 +198,9 @@
   .procon td.k { font-family: var(--serif); font-size: 16px; color: var(--ink-2); width: 28px; } .procon td.k.rec { color: var(--accent); }
   .procon ul { margin: 0; padding-left: 16px; } .procon li { margin: 0 0 3px; }
   .procon .pro li::marker { color: var(--ok); } .procon .con li::marker { color: var(--accent); }
-  aside .compose { padding: 12px 22px 18px; border-top: 1px solid var(--rule); display: grid; gap: 8px; } aside .compose button { justify-self: end; }
+  aside .compose { padding: 14px 22px 20px; border-top: 1px solid var(--rule); display: grid; gap: 10px; } aside .compose button { justify-self: end; }
 
-  footer { grid-row: 4; grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 12px 24px; border-top: 1px solid var(--rule); background: var(--panel); }
+  footer { grid-row: 4; grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 14px 28px; border-top: 1px solid var(--rule); background: var(--panel); }
   footer .staged-list { font-size: 13px; color: var(--ink-2); flex: 1; } footer .staged-list b { color: var(--stage); } footer .staged-list .sent { color: var(--stage); display: inline-flex; align-items: center; gap: 6px; }
   #finish.ready { background: var(--ok); border-color: var(--ok); color: var(--on-fill); font-weight: 600; animation: ready 1.2s ease-in-out infinite; }
   #finish.ready:hover { background: var(--ok-deep); border-color: var(--ok-deep); }
@@ -219,13 +220,28 @@
      switch the browser into desktop mode. Tablets (768px) keep the three columns:
      that width already fits. */
   @media (max-width: 760px) {
-    body { grid-template-columns: 1fr; grid-template-rows: none; height: auto; min-height: 100vh; }
+    /* minmax(0, 1fr), not 1fr: a bare 1fr column grows to its widest unwrapped
+       line (a long #intent), pushing every pane past the screen edge */
+    body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; height: auto; min-height: 100vh; }
     #banner, header, nav, main, #visual, aside, footer { grid-column: 1 / -1; grid-row: auto; }
 
     /* buttons carry white-space:nowrap; without wrapping they shove the
        status text past the right edge */
-    header { flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px; }
+    header { flex-wrap: wrap; gap: 8px 10px; padding: 12px 16px; }
     header h1 { font-size: 17px; flex-basis: 100%; }
+    /* Folded (the default on phones): one row of title, Visual/Questions, status dot and ⋯.
+       ⋯ unfolds Levels, Terms, Use subagent, theme and the intent. */
+    #hdr-more { display: inline-flex; align-items: center; justify-content: center; order: 2; min-width: 40px; font-size: 18px; line-height: 1; padding: 4px 10px; }
+    header { position: sticky; top: 0; z-index: 5; }
+    header:not(.open) { flex-wrap: nowrap; padding: 8px 12px; gap: 8px; }
+    header:not(.open) h1 { flex: 1 1 auto; min-width: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    header:not(.open) #visualize { order: 1; }
+    header:not(.open) .status { order: 1; } header:not(.open) #agent-status { display: none; }
+    header:not(.open) #levels-toggle, header:not(.open) #terms-toggle, header:not(.open) #subagent-opt,
+    header:not(.open) #theme-toggle, header:not(.open) #intent, header:not(.open) .path { display: none; }
+    header.open h1 { flex: 1 1 0; min-width: 60%; } header.open #hdr-more { order: 0; }
+    /* nothing to say: the action bar is just its buttons */
+    footer .staged-list.idle { display: none; }
     header .status { margin-left: 0; }
 
     /* the question list stays within reach without eating the screen */
@@ -234,20 +250,41 @@
     /* panes join the page scroll instead of each scrolling on its own */
     main { overflow-y: visible; padding: 20px 16px 28px; }
     .card h2 { font-size: 22px; }
-    .opts { margin-top: 16px; }
-    .opt { padding: 12px; gap: 10px; }
+    .opts { margin-top: 18px; gap: 10px; }
+    .opt { padding: 14px; gap: 10px; }
 
     aside { border-left: 0; border-top: 1px solid var(--rule); grid-template-rows: auto auto auto; }
     aside .msgs { overflow-y: visible; }
 
     /* "Send to Agent" must always be reachable */
     footer { position: sticky; bottom: 0; z-index: 4; flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px; }
+    /* the status line takes its own row so it never squeezes into a narrow column
+       beside the buttons; the buttons share the row below it */
+    footer .staged-list { flex-basis: 100%; font-size: 12px; }
+    /* clear the phone's home indicator */
+    footer { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+    footer #send { flex: 1; }
+
+    /* the header is a toolbar here: the doc path is in the terminal line and the
+       finished banner, so it gives its row back to the questions */
+    header .path { display: none; }
+    /* finger-sized targets; 16px text stops phones zooming into a box on focus */
+    header button { padding: 7px 12px; min-height: 36px; }
+    footer button { min-height: 44px; }
+    textarea, input[type="text"] { font-size: 16px; }
+    nav .note { margin: 8px 16px; }
+    aside .head { padding: 18px 16px 10px; } aside .msgs { padding: 0 16px 12px; } aside .compose { padding: 14px 16px 18px; }
+    /* one line: the note truncates, a stale warning drops to its own row */
+    #visual-strip { padding: 8px 16px; flex-wrap: wrap; gap: 4px 10px; }
+    #visual-strip .ver { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #visual-stale { flex-basis: 100%; order: 3; }
 
     /* the fixed 420px width overflows a 390px screen */
     #terms, #levels { left: 12px; right: 12px; width: auto; max-height: 50vh; }
 
-    /* #visual-frame is height:100%, so the pane needs a resolved height */
-    #visual { height: 78vh; }
+    /* #visual-frame is height:100%, so the pane needs a resolved height: the whole screen
+       above the sticky footer (--foot is measured), so the boards are not boxed in */
+    #visual { height: calc(100dvh - var(--head, 56px) - var(--foot, 64px)); }
   }
 
   /* Five looping animations had no escape hatch. The blanket reset below stops
@@ -256,6 +293,9 @@
      working, because .spin has border-right-color:transparent and reads as a broken
      ring, and #progress::after starts at left:-30% so a stopped one is invisible.
      Those fade instead, legible with nothing moving. */
+  /* touch screens have no keyboard shortcut to show */
+  @media (hover: none) { footer .hint { display: none; } }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: .01ms !important;
@@ -271,12 +311,22 @@
     .dot.working { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; }
     #finish.ready { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; }
   }
+  /* Full-screen view of one image from the visual (see the message bridge in the script). */
+  #zoom { position: fixed; inset: 0; z-index: 50; background: #000; display: flex; flex-direction: column; }
+  #zoom[hidden] { display: none; }
+  #zoom .bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; color: #fff; font: 14px var(--sans); }
+  #zoom .bar b { flex: 1; font-weight: 600; }
+  #zoom .bar button { background: #27272a; color: #fff; border-color: #52525b; }
+  #zoom .pane { flex: 1; overflow: auto; display: flex; align-items: center; }
+  #zoom img { display: block; width: 100%; height: auto; margin: auto; cursor: zoom-in; }
+  #zoom.actual .pane { align-items: flex-start; } #zoom.actual img { width: auto; max-width: none; cursor: zoom-out; }
 </style>
 </head>
 <body>
 <div id="banner"></div>
 <header>
   <h1 id="topic">grill</h1>
+  <button id="hdr-more" type="button" aria-expanded="false" aria-label="More controls" title="More controls">⋯</button>
   <span class="path" id="doc-path"></span>
   <span id="intent"></span>
   <button id="levels-toggle" type="button" hidden>Levels</button>
@@ -300,6 +350,7 @@
 </header>
 <nav id="nav"><div class="empty">Connecting…</div></nav>
 <main id="main"></main>
+<div id="zoom" hidden role="dialog" aria-modal="true" aria-label="Full-screen view"><div class="bar"><b id="zoom-label"></b><span>Tap image: actual size</span><button type="button" id="zoom-close">Close</button></div><div class="pane"><img id="zoom-img" alt=""></div></div>
 <section id="visual"><div id="visual-strip"></div><div id="visual-wait" hidden><span class="spin"></span>Drawing the first version…</div><iframe id="visual-frame" title="Visual" sandbox="allow-scripts"></iframe></section>
 <aside id="aside"></aside>
 <footer>
@@ -433,6 +484,7 @@ function onState() {
   }
   if (!selected || !byId(selected)) selected = (firstOpen() || {}).id || null;
   render();
+  if (locked() !== sentLocked) syncVisual();
 }
 
 // ---- staging ----
@@ -459,7 +511,29 @@ function stageDefer(id) { const s = st(id); s.defer = true; delete s.answer; del
 function stageReopen(id) { const s = st(id); s.reopen = true; delete s.answer; delete s.defer; commit(); }
 function clearStaged(id) { const s = local.staged[id]; if (s) { delete s.answer; delete s.defer; delete s.reopen; prune(id); } commit(); }
 function removeThread(id, i) { const s = local.staged[id]; if (s && s.thread) { s.thread.splice(i, 1); prune(id); } commit(); }
-function commit() { save(); render(); }
+function commit() { save(); render(); syncVisual(); }
+let shownView = null;
+// On a phone the panes stack into one page under a pinned header; the visual is sized to the
+// space between header and footer and scrolled to sit right under the header.
+const narrow = () => matchMedia("(max-width: 760px)").matches;
+function measureChrome() {
+  const root = document.documentElement.style;
+  root.setProperty("--head", document.querySelector("header").offsetHeight + "px");
+  root.setProperty("--foot", document.querySelector("footer").offsetHeight + "px");
+}
+// Scrolls only on a view change: the visual to just under the header, the questions to the top.
+function settleView() {
+  if (!narrow()) return;
+  measureChrome();
+  scrollTo(0, activeView() === "visualize" ? $("visual").offsetTop - document.querySelector("header").offsetHeight : 0);
+}
+// The footer grows when a note is staged and the header when it unfolds; keep the visual's
+// height in step without moving the page.
+new ResizeObserver(() => { if (narrow()) measureChrome(); }).observe(document.querySelector("footer"));
+new ResizeObserver(() => { if (narrow()) measureChrome(); }).observe(document.querySelector("header"));
+// The visual mirrors the staged feedback notes (its own boards' comments with Undo); this page stays the only owner.
+let sentLocked = null;
+function syncVisual() { const w = $("visual-frame").contentWindow; sentLocked = locked(); if (w) w.postMessage({ type: "grill-staged", notes: local.vfeedback.slice(), locked: sentLocked }, "*"); }
 // ---- pending: sent, not yet recorded by the agent (agent.handled < seq) ----
 const pendingActions = (id) => local.pending.flatMap((p) => p.actions.filter((a) => a.q === id));
 const lastPending = () => local.pending[local.pending.length - 1] || null;
@@ -563,7 +637,8 @@ async function explore(id) {
 }
 
 // ---- rendering ----
-function render() { withThreadScroll(() => withInputs(() => { document.body.classList.toggle("visualize", activeView() === "visualize"); renderBanner(); renderHeader(); renderNav(); renderMain(); renderVisual(); renderAside(); renderFooter(); })); }
+function render() { withThreadScroll(() => withInputs(() => { document.body.classList.toggle("visualize", activeView() === "visualize"); renderBanner(); renderHeader(); renderNav(); renderMain(); renderVisual(); renderAside(); renderFooter(); }));
+  if (activeView() !== shownView) { shownView = activeView(); requestAnimationFrame(settleView); } }
 function tick() { renderStatus(); renderSend(); }
 function withInputs(fn) {
   const act = document.activeElement; const keep = act && act.tagName === "TEXTAREA" ? { id: act.id, s: act.selectionStart, e: act.selectionEnd } : null;
@@ -816,6 +891,7 @@ function renderFooter() {
     : `<span class="sent"><span class="spin"></span>Sent #${lp.seq} · waiting for the agent</span>`;
   const loose = typedAnswers().map((id) => esc(id).toUpperCase());
   const note = loose.length ? ` <span class="warn" id="unstaged-note">${loose.length > 1 ? "Typed answers on " + loose.join(", ") + " are" : "Typed answer on " + loose[0] + " is"} not staged and will not be sent; press Stage text to include ${loose.length > 1 ? "them" : "it"}.</span>` : "";
+  list.classList.toggle("idle", !locked() && !n && !sent && !note);
   list.innerHTML = locked() ? "This grill is finished." : (n ? `<b>${n} staged</b> · ${parts.join(" · ")}${sent ? " · " + sent : ""}` : sent || "Nothing staged. Pick an option or write in the discussion.") + note;
   const fa = $("finish-area");
   if (locked()) fa.innerHTML = "";
@@ -841,6 +917,7 @@ $("send").onclick = send;
 $("intent").onclick = () => { if ($("intent").classList.contains("show")) { intentOpen = !intentOpen; render(); } };
 $("use-subagent").onchange = (e) => { local.subagent = e.target.checked; commit(); };
 $("visualize").onclick = () => { if (hasVisual()) { local.view = activeView() === "visualize" ? "questions" : "visualize"; commit(); } else visualize(); };
+$("hdr-more").onclick = () => { const h = document.querySelector("header"); const open = h.classList.toggle("open"); $("hdr-more").setAttribute("aria-expanded", String(open)); $("hdr-more").textContent = open ? "✕" : "⋯"; };
 $("terms-toggle").onclick = () => { $("levels").classList.remove("show"); $("terms").classList.toggle("show"); };
 $("levels-toggle").onclick = () => { $("terms").classList.remove("show"); $("levels").classList.toggle("show"); };
 // ---- theme: data-theme forces light/dark; "system" follows the OS via light-dark() ----
@@ -877,6 +954,32 @@ document.addEventListener("keydown", (e) => {
   send();
 });
 poll();
+// Message bridge for the visual. The visual runs in a sandboxed frame with an opaque origin, so
+// it cannot touch this page; it may ask for two things only: stage a feedback note (the user still
+// presses Send) or show one of its images full screen. Messages from anything but that frame are
+// ignored, and neither request sends anything to the agent.
+addEventListener("message", (e) => {
+  const d = e.data;
+  if (e.source !== $("visual-frame").contentWindow || !d || typeof d !== "object") return;
+  if (d.type === "grill-feedback" && typeof d.text === "string" && d.text.trim() && d.text.length <= 4000 && !locked()) {
+    local.vfeedback.push(d.text.trim()); commit();
+  } else if (d.type === "grill-unstage" && typeof d.text === "string" && !locked()) {
+    const i = local.vfeedback.lastIndexOf(d.text); if (i >= 0) { local.vfeedback.splice(i, 1); commit(); }
+  } else if (d.type === "grill-zoom" && typeof d.src === "string" && /^data:image\/(png|jpeg|webp);base64,/.test(d.src)) {
+    $("zoom-img").src = d.src; $("zoom-img").alt = $("zoom-label").textContent = String(d.label || "").slice(0, 200);
+    zoomReturn = document.activeElement; $("zoom").classList.remove("actual"); $("zoom").hidden = false; $("zoom-close").focus();
+  }
+});
+$("visual-frame").addEventListener("load", syncVisual);
+$("zoom-img").onclick = () => $("zoom").classList.toggle("actual");
+let zoomReturn = null;
+$("zoom-close").onclick = () => { $("zoom").hidden = true; $("zoom-img").removeAttribute("src"); if (zoomReturn && zoomReturn.focus) zoomReturn.focus(); zoomReturn = null; };
+addEventListener("keydown", (e) => {
+  if ($("zoom").hidden) return;
+  if (e.key === "Escape") $("zoom-close").onclick();
+  // Close is the dialog's only focusable control, so Tab stays on it
+  else if (e.key === "Tab") { e.preventDefault(); $("zoom-close").focus(); }
+});
 </script>
 </body>
 </html>
