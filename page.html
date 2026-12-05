@@ -219,7 +219,9 @@
      switch the browser into desktop mode. Tablets (768px) keep the three columns:
      that width already fits. */
   @media (max-width: 760px) {
-    body { grid-template-columns: 1fr; grid-template-rows: none; height: auto; min-height: 100vh; }
+    /* minmax(0, 1fr), not 1fr: a bare 1fr column grows to its widest unwrapped
+       line (a long #intent), pushing every pane past the screen edge */
+    body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; height: auto; min-height: 100vh; }
     #banner, header, nav, main, #visual, aside, footer { grid-column: 1 / -1; grid-row: auto; }
 
     /* buttons carry white-space:nowrap; without wrapping they shove the
