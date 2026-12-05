@@ -484,6 +484,7 @@ function onState() {
   }
   if (!selected || !byId(selected)) selected = (firstOpen() || {}).id || null;
   render();
+  if (locked() !== sentLocked) syncVisual();
 }
 
 // ---- staging ----
@@ -515,14 +516,24 @@ let shownView = null;
 // On a phone the panes stack into one page under a pinned header; the visual is sized to the
 // space between header and footer and scrolled to sit right under the header.
 const narrow = () => matchMedia("(max-width: 760px)").matches;
+function measureChrome() {
+  const root = document.documentElement.style;
+  root.setProperty("--head", document.querySelector("header").offsetHeight + "px");
+  root.setProperty("--foot", document.querySelector("footer").offsetHeight + "px");
+}
+// Scrolls only on a view change: the visual to just under the header, the questions to the top.
 function settleView() {
   if (!narrow()) return;
-  const head = document.querySelector("header").offsetHeight, root = document.documentElement.style;
-  root.setProperty("--head", head + "px"); root.setProperty("--foot", document.querySelector("footer").offsetHeight + "px");
-  scrollTo(0, activeView() === "visualize" ? $("visual").offsetTop - head : 0);
+  measureChrome();
+  scrollTo(0, activeView() === "visualize" ? $("visual").offsetTop - document.querySelector("header").offsetHeight : 0);
 }
+// The footer grows when a note is staged and the header when it unfolds; keep the visual's
+// height in step without moving the page.
+new ResizeObserver(() => { if (narrow()) measureChrome(); }).observe(document.querySelector("footer"));
+new ResizeObserver(() => { if (narrow()) measureChrome(); }).observe(document.querySelector("header"));
 // The visual mirrors the staged feedback notes (its own boards' comments with Undo); this page stays the only owner.
-function syncVisual() { const w = $("visual-frame").contentWindow; if (w) w.postMessage({ type: "grill-staged", notes: local.vfeedback.slice(), locked: locked() }, "*"); }
+let sentLocked = null;
+function syncVisual() { const w = $("visual-frame").contentWindow; sentLocked = locked(); if (w) w.postMessage({ type: "grill-staged", notes: local.vfeedback.slice(), locked: sentLocked }, "*"); }
 // ---- pending: sent, not yet recorded by the agent (agent.handled < seq) ----
 const pendingActions = (id) => local.pending.flatMap((p) => p.actions.filter((a) => a.q === id));
 const lastPending = () => local.pending[local.pending.length - 1] || null;
@@ -906,7 +917,7 @@ $("send").onclick = send;
 $("intent").onclick = () => { if ($("intent").classList.contains("show")) { intentOpen = !intentOpen; render(); } };
 $("use-subagent").onchange = (e) => { local.subagent = e.target.checked; commit(); };
 $("visualize").onclick = () => { if (hasVisual()) { local.view = activeView() === "visualize" ? "questions" : "visualize"; commit(); } else visualize(); };
-$("hdr-more").onclick = () => { const h = document.querySelector("header"); const open = h.classList.toggle("open"); $("hdr-more").setAttribute("aria-expanded", String(open)); $("hdr-more").textContent = open ? "✕" : "⋯"; settleView(); };
+$("hdr-more").onclick = () => { const h = document.querySelector("header"); const open = h.classList.toggle("open"); $("hdr-more").setAttribute("aria-expanded", String(open)); $("hdr-more").textContent = open ? "✕" : "⋯"; };
 $("terms-toggle").onclick = () => { $("levels").classList.remove("show"); $("terms").classList.toggle("show"); };
 $("levels-toggle").onclick = () => { $("terms").classList.remove("show"); $("levels").classList.toggle("show"); };
 // ---- theme: data-theme forces light/dark; "system" follows the OS via light-dark() ----
@@ -956,13 +967,19 @@ addEventListener("message", (e) => {
     const i = local.vfeedback.lastIndexOf(d.text); if (i >= 0) { local.vfeedback.splice(i, 1); commit(); }
   } else if (d.type === "grill-zoom" && typeof d.src === "string" && /^data:image\/(png|jpeg|webp);base64,/.test(d.src)) {
     $("zoom-img").src = d.src; $("zoom-img").alt = $("zoom-label").textContent = String(d.label || "").slice(0, 200);
-    $("zoom").classList.remove("actual"); $("zoom").hidden = false; $("zoom-close").focus();
+    zoomReturn = document.activeElement; $("zoom").classList.remove("actual"); $("zoom").hidden = false; $("zoom-close").focus();
   }
 });
 $("visual-frame").addEventListener("load", syncVisual);
 $("zoom-img").onclick = () => $("zoom").classList.toggle("actual");
-$("zoom-close").onclick = () => { $("zoom").hidden = true; $("zoom-img").removeAttribute("src"); };
-addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("zoom").hidden) $("zoom-close").onclick(); });
+let zoomReturn = null;
+$("zoom-close").onclick = () => { $("zoom").hidden = true; $("zoom-img").removeAttribute("src"); if (zoomReturn && zoomReturn.focus) zoomReturn.focus(); zoomReturn = null; };
+addEventListener("keydown", (e) => {
+  if ($("zoom").hidden) return;
+  if (e.key === "Escape") $("zoom-close").onclick();
+  // Close is the dialog's only focusable control, so Tab stays on it
+  else if (e.key === "Tab") { e.preventDefault(); $("zoom-close").focus(); }
+});
 </script>
 </body>
 </html>
