@@ -283,6 +283,12 @@ decisions in order:
   asking, and mention what you found in the next question's body.
 - Maintain `terms` as vocabulary settles: `term`, one-sentence `def`, and `avoid` (words
   not to use for it). Use the terms consistently in later questions.
+- Write each question so a reader who saw none of the earlier work can answer it. When a
+  `body` or option refers to an earlier decision, record entry, ticket or document by its
+  label (such as L5 or Q2), say in the same sentence what that label settled and where it is
+  recorded, for example "L5 (locked in the earlier settings grill: the summary line stays as
+  written; `plans/settings-grill.md`)". Define a project term in `terms` before the first
+  question that uses it.
 - Set `durable: true` on a question whose decision passes all three gates: hard to reverse,
   surprising without context, a real trade-off. Everything else is a routine choice.
   `durable` shapes only the doc (see Finish); the page shows the level, never `durable`.
