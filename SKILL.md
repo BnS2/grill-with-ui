@@ -292,6 +292,15 @@ existing app, the prototype is drawn **in the context of that app**: the real pa
 on, with the app's own chrome and styling, so it looks like what will actually ship. You
 know where it lands from the grill; include that context in any subagent brief.
 
+**When the design lives in a design tool** (Penpot, Figma and the like), the visual is the
+project's own boards, not a drawing. Export the boards the questions cite as image files,
+without passing them through the conversation, and build `visual.html` from them (Threadkeep's
+`grill-me/scripts/boards-visual.mjs` does this and keeps the per-board comments and full-screen
+view of the [visual bridge](README.md)); set `visual.kind` to `prototype`. Build it when the
+grill starts, without waiting for Visualize, and name the boards in each question. Visualize,
+Regenerate or visual feedback then means re-exporting those boards and rebuilding, not
+drawing. A user's rule to use the design tool instead of a sketch never means showing nothing.
+
 **By default you never write `visual.html` yourself; a subagent draws it.** The file runs to hundreds
 of lines and is redrawn many times over a grill. Drawing it here would fill this session's
 context with markup and slow every later send. You stay the interviewer: you pick the kind,
