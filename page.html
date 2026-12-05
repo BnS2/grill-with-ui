@@ -41,6 +41,7 @@
   #banner.show { display: block; } #banner.done { background: var(--ok-soft); color: var(--ok); }
 
   header { grid-row: 2; grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 14px 28px; border-bottom: 1px solid var(--rule); background: var(--panel); position: relative; }
+  #hdr-more { display: none; }
   header h1 { font-family: var(--serif); font-weight: 500; font-size: 20px; margin: 0; }
   header .path { color: var(--ink-3); font-size: 13px; }
   #intent { display: none; flex-basis: 100%; order: 10; font-size: 14px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -228,6 +229,19 @@
        status text past the right edge */
     header { flex-wrap: wrap; gap: 8px 10px; padding: 12px 16px; }
     header h1 { font-size: 17px; flex-basis: 100%; }
+    /* Folded (the default on phones): one row of title, Visual/Questions, status dot and ⋯.
+       ⋯ unfolds Levels, Terms, Use subagent, theme and the intent. */
+    #hdr-more { display: inline-flex; align-items: center; justify-content: center; order: 2; min-width: 40px; font-size: 18px; line-height: 1; padding: 4px 10px; }
+    header { position: sticky; top: 0; z-index: 5; }
+    header:not(.open) { flex-wrap: nowrap; padding: 8px 12px; gap: 8px; }
+    header:not(.open) h1 { flex: 1 1 auto; min-width: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    header:not(.open) #visualize { order: 1; }
+    header:not(.open) .status { order: 1; } header:not(.open) #agent-status { display: none; }
+    header:not(.open) #levels-toggle, header:not(.open) #terms-toggle, header:not(.open) #subagent-opt,
+    header:not(.open) #theme-toggle, header:not(.open) #intent, header:not(.open) .path { display: none; }
+    header.open h1 { flex: 1 1 0; min-width: 60%; } header.open #hdr-more { order: 0; }
+    /* nothing to say: the action bar is just its buttons */
+    footer .staged-list.idle { display: none; }
     header .status { margin-left: 0; }
 
     /* the question list stays within reach without eating the screen */
@@ -270,7 +284,7 @@
 
     /* #visual-frame is height:100%, so the pane needs a resolved height: the whole screen
        above the sticky footer (--foot is measured), so the boards are not boxed in */
-    #visual { height: calc(100dvh - var(--foot, 110px)); }
+    #visual { height: calc(100dvh - var(--head, 56px) - var(--foot, 64px)); }
   }
 
   /* Five looping animations had no escape hatch. The blanket reset below stops
@@ -312,6 +326,7 @@
 <div id="banner"></div>
 <header>
   <h1 id="topic">grill</h1>
+  <button id="hdr-more" type="button" aria-expanded="false" aria-label="More controls" title="More controls">⋯</button>
   <span class="path" id="doc-path"></span>
   <span id="intent"></span>
   <button id="levels-toggle" type="button" hidden>Levels</button>
@@ -496,13 +511,15 @@ function stageReopen(id) { const s = st(id); s.reopen = true; delete s.answer; d
 function clearStaged(id) { const s = local.staged[id]; if (s) { delete s.answer; delete s.defer; delete s.reopen; prune(id); } commit(); }
 function removeThread(id, i) { const s = local.staged[id]; if (s && s.thread) { s.thread.splice(i, 1); prune(id); } commit(); }
 function commit() { save(); render(); syncVisual(); }
-// On a phone the panes stack into one page; opening the visual scrolls it to the top of the
-// screen (the header is a scroll away), and going back returns to the questions.
+let shownView = null;
+// On a phone the panes stack into one page under a pinned header; the visual is sized to the
+// space between header and footer and scrolled to sit right under the header.
 const narrow = () => matchMedia("(max-width: 760px)").matches;
 function settleView() {
   if (!narrow()) return;
-  document.documentElement.style.setProperty("--foot", document.querySelector("footer").offsetHeight + "px");
-  if (activeView() === "visualize") $("visual").scrollIntoView({ block: "start" }); else scrollTo(0, 0);
+  const head = document.querySelector("header").offsetHeight, root = document.documentElement.style;
+  root.setProperty("--head", head + "px"); root.setProperty("--foot", document.querySelector("footer").offsetHeight + "px");
+  scrollTo(0, activeView() === "visualize" ? $("visual").offsetTop - head : 0);
 }
 // The visual mirrors the staged feedback notes (its own boards' comments with Undo); this page stays the only owner.
 function syncVisual() { const w = $("visual-frame").contentWindow; if (w) w.postMessage({ type: "grill-staged", notes: local.vfeedback.slice(), locked: locked() }, "*"); }
@@ -609,7 +626,8 @@ async function explore(id) {
 }
 
 // ---- rendering ----
-function render() { withThreadScroll(() => withInputs(() => { document.body.classList.toggle("visualize", activeView() === "visualize"); renderBanner(); renderHeader(); renderNav(); renderMain(); renderVisual(); renderAside(); renderFooter(); })); }
+function render() { withThreadScroll(() => withInputs(() => { document.body.classList.toggle("visualize", activeView() === "visualize"); renderBanner(); renderHeader(); renderNav(); renderMain(); renderVisual(); renderAside(); renderFooter(); }));
+  if (activeView() !== shownView) { shownView = activeView(); requestAnimationFrame(settleView); } }
 function tick() { renderStatus(); renderSend(); }
 function withInputs(fn) {
   const act = document.activeElement; const keep = act && act.tagName === "TEXTAREA" ? { id: act.id, s: act.selectionStart, e: act.selectionEnd } : null;
@@ -862,6 +880,7 @@ function renderFooter() {
     : `<span class="sent"><span class="spin"></span>Sent #${lp.seq} · waiting for the agent</span>`;
   const loose = typedAnswers().map((id) => esc(id).toUpperCase());
   const note = loose.length ? ` <span class="warn" id="unstaged-note">${loose.length > 1 ? "Typed answers on " + loose.join(", ") + " are" : "Typed answer on " + loose[0] + " is"} not staged and will not be sent; press Stage text to include ${loose.length > 1 ? "them" : "it"}.</span>` : "";
+  list.classList.toggle("idle", !locked() && !n && !sent && !note);
   list.innerHTML = locked() ? "This grill is finished." : (n ? `<b>${n} staged</b> · ${parts.join(" · ")}${sent ? " · " + sent : ""}` : sent || "Nothing staged. Pick an option or write in the discussion.") + note;
   const fa = $("finish-area");
   if (locked()) fa.innerHTML = "";
@@ -886,7 +905,8 @@ function renderSend() {
 $("send").onclick = send;
 $("intent").onclick = () => { if ($("intent").classList.contains("show")) { intentOpen = !intentOpen; render(); } };
 $("use-subagent").onchange = (e) => { local.subagent = e.target.checked; commit(); };
-$("visualize").onclick = () => { if (hasVisual()) { local.view = activeView() === "visualize" ? "questions" : "visualize"; commit(); settleView(); } else visualize(); };
+$("visualize").onclick = () => { if (hasVisual()) { local.view = activeView() === "visualize" ? "questions" : "visualize"; commit(); } else visualize(); };
+$("hdr-more").onclick = () => { const h = document.querySelector("header"); const open = h.classList.toggle("open"); $("hdr-more").setAttribute("aria-expanded", String(open)); $("hdr-more").textContent = open ? "✕" : "⋯"; settleView(); };
 $("terms-toggle").onclick = () => { $("levels").classList.remove("show"); $("terms").classList.toggle("show"); };
 $("levels-toggle").onclick = () => { $("terms").classList.remove("show"); $("levels").classList.toggle("show"); };
 // ---- theme: data-theme forces light/dark; "system" follows the OS via light-dark() ----
