@@ -260,13 +260,17 @@
     textarea, input[type="text"] { font-size: 16px; }
     nav .note { margin: 8px 16px; }
     aside .head { padding: 18px 16px 10px; } aside .msgs { padding: 0 16px 12px; } aside .compose { padding: 14px 16px 18px; }
-    #visual-strip { padding: 10px 16px; flex-wrap: wrap; gap: 6px 12px; }
+    /* one line: the note truncates, a stale warning drops to its own row */
+    #visual-strip { padding: 8px 16px; flex-wrap: wrap; gap: 4px 10px; }
+    #visual-strip .ver { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #visual-stale { flex-basis: 100%; order: 3; }
 
     /* the fixed 420px width overflows a 390px screen */
     #terms, #levels { left: 12px; right: 12px; width: auto; max-height: 50vh; }
 
-    /* #visual-frame is height:100%, so the pane needs a resolved height */
-    #visual { height: 78vh; }
+    /* #visual-frame is height:100%, so the pane needs a resolved height: the whole screen
+       above the sticky footer (--foot is measured), so the boards are not boxed in */
+    #visual { height: calc(100dvh - var(--foot, 110px)); }
   }
 
   /* Five looping animations had no escape hatch. The blanket reset below stops
@@ -492,6 +496,14 @@ function stageReopen(id) { const s = st(id); s.reopen = true; delete s.answer; d
 function clearStaged(id) { const s = local.staged[id]; if (s) { delete s.answer; delete s.defer; delete s.reopen; prune(id); } commit(); }
 function removeThread(id, i) { const s = local.staged[id]; if (s && s.thread) { s.thread.splice(i, 1); prune(id); } commit(); }
 function commit() { save(); render(); syncVisual(); }
+// On a phone the panes stack into one page; opening the visual scrolls it to the top of the
+// screen (the header is a scroll away), and going back returns to the questions.
+const narrow = () => matchMedia("(max-width: 760px)").matches;
+function settleView() {
+  if (!narrow()) return;
+  document.documentElement.style.setProperty("--foot", document.querySelector("footer").offsetHeight + "px");
+  if (activeView() === "visualize") $("visual").scrollIntoView({ block: "start" }); else scrollTo(0, 0);
+}
 // The visual mirrors the staged feedback notes (its own boards' comments with Undo); this page stays the only owner.
 function syncVisual() { const w = $("visual-frame").contentWindow; if (w) w.postMessage({ type: "grill-staged", notes: local.vfeedback.slice(), locked: locked() }, "*"); }
 // ---- pending: sent, not yet recorded by the agent (agent.handled < seq) ----
@@ -874,7 +886,7 @@ function renderSend() {
 $("send").onclick = send;
 $("intent").onclick = () => { if ($("intent").classList.contains("show")) { intentOpen = !intentOpen; render(); } };
 $("use-subagent").onchange = (e) => { local.subagent = e.target.checked; commit(); };
-$("visualize").onclick = () => { if (hasVisual()) { local.view = activeView() === "visualize" ? "questions" : "visualize"; commit(); } else visualize(); };
+$("visualize").onclick = () => { if (hasVisual()) { local.view = activeView() === "visualize" ? "questions" : "visualize"; commit(); settleView(); } else visualize(); };
 $("terms-toggle").onclick = () => { $("levels").classList.remove("show"); $("terms").classList.toggle("show"); };
 $("levels-toggle").onclick = () => { $("terms").classList.remove("show"); $("levels").classList.toggle("show"); };
 // ---- theme: data-theme forces light/dark; "system" follows the OS via light-dark() ----
