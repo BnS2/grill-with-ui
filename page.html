@@ -244,6 +244,15 @@
 
     /* "Send to Agent" must always be reachable */
     footer { position: sticky; bottom: 0; z-index: 4; flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px; }
+    /* the status line takes its own row so it never squeezes into a narrow column
+       beside the buttons; the buttons share the row below it */
+    footer .staged-list { flex-basis: 100%; font-size: 12px; }
+    footer #send { flex: 1; }
+
+    /* the header is a toolbar here: the doc path is in the terminal line and the
+       finished banner, so it gives its row back to the questions */
+    header .path { display: none; }
+    header button { padding: 5px 10px; }
 
     /* the fixed 420px width overflows a 390px screen */
     #terms, #levels { left: 12px; right: 12px; width: auto; max-height: 50vh; }
@@ -258,6 +267,9 @@
      working, because .spin has border-right-color:transparent and reads as a broken
      ring, and #progress::after starts at left:-30% so a stopped one is invisible.
      Those fade instead, legible with nothing moving. */
+  /* touch screens have no keyboard shortcut to show */
+  @media (hover: none) { footer .hint { display: none; } }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: .01ms !important;
