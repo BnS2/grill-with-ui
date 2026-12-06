@@ -68,7 +68,7 @@ export function gate({ host, login, token, origin, method = "GET", proxied = fal
   const remote = !!pub && h === pub;
   if (!local && !remote) return REASONS.host;
   if (remote) {
-    if (!cfg.owner || String(login || "").toLowerCase() !== String(cfg.owner).toLowerCase()) return REASONS.owner;
+    if (!cfg.owner || decodeHeader(login).toLowerCase() !== String(cfg.owner).toLowerCase()) return REASONS.owner;
     if (!token) return REASONS.missingToken;
     if (!cfg.token || !safeEqual(token, cfg.token)) return REASONS.invalidToken;
     if (tokenLeft(cfg, now) <= 0) return REASONS.expiredToken;
@@ -79,6 +79,10 @@ export function gate({ host, login, token, origin, method = "GET", proxied = fal
   }
   return null;
 }
+// `tailscale serve` Q-encodes (RFC 2047) a non-ASCII login: =?utf-8?q?j=C3=B6@x?=, maybe split
+// into several encoded words. Anything else passes through unchanged.
+export const decodeHeader = (v) => String(v || "").replace(/\?=\s+=\?/g, "?==?").replace(/=\?utf-8\?q\?([^?]*)\?=/gi,
+  (_, q) => Buffer.from(q.replace(/_/g, " ").replace(/=([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))), "latin1").toString("utf8"));
 function safeEqual(a, b) {
   const x = Buffer.from(String(a || "")), y = Buffer.from(String(b));
   return x.length === y.length && crypto.timingSafeEqual(x, y);
@@ -153,7 +157,9 @@ export function publish(port, { run = tailscaleRunner(), registry, pid = process
     throw new TailnetConflict(`port ${port} is already published by tailscale serve (to ${to}); pass another --port, or remove that mapping with: tailscale serve --https=${port} off`);
   }
   try { run(["serve", "--bg", `--https=${port}`, targetOf(port)]); } catch (e) { return { reason: `tailscale serve failed: ${why(e)}` }; }
-  if (registry) updateRegistry(registry, (list) => [...list.filter((m) => m.port !== port), { port, pid, target: targetOf(port), at: new Date().toISOString() }]);
+  // without its record a SIGKILL would leave the mapping for good, so an unrecorded mapping is taken down
+  if (registry) try { updateRegistry(registry, (list) => [...list.filter((m) => m.port !== port), { port, pid, target: targetOf(port), at: new Date().toISOString() }]); }
+  catch (e) { try { run(["serve", `--https=${port}`, "off"]); } catch { /* best effort */ } return { reason: `could not record the mapping in ${registry}: ${e.message}` }; }
   return { host, owner: st.owner };
 }
 export function unpublish(port, { run = tailscaleRunner(), registry } = {}) {

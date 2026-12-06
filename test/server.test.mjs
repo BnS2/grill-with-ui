@@ -1459,7 +1459,7 @@ test("serve --tailscale: a token failure on the page gets the logged-out page, A
 
   const ok = await get(`/?t=${token}`, html);
   assert.equal(ok.status, 200);
-  assert.match(ok.headers["set-cookie"][0], /; Max-Age=1$/, "Max-Age is the remaining lifetime");
+  assert.match(ok.headers["set-cookie"][0], /; Max-Age=[01]$/, "Max-Age is the remaining lifetime (0 once a slow start has used 500 ms of it)");
   for (const p of ["/?t=" + "0".repeat(32), "/"]) {
     const r = await get(p, html);
     assert.equal(r.status, 403);

@@ -141,9 +141,9 @@ GRILL_PATCH
    "link has expired" page: restart the serve and give the new `phoneUrl`. The mapping is
    removed when the server stops; one left by a killed server is removed by the next
    `serve --tailscale` (by hand: `tailscale serve --https=<port> off`). It refuses to start
-   if Funnel is on for that port. Not with `--lan`/`--host`. If Tailscale is missing, down or
-   logged out the server serves locally only and the ready line carries
-   `"tailscale": "unavailable — <why>"`; tell the user that reason.
+   if Funnel is on for that port. Not with `--lan`/`--host`. With `--tailscale`, drop `--open`
+   too. If Tailscale is missing, down or logged out the server serves locally only and the
+   ready line carries `"tailscale": "unavailable — <why>"`; tell the user that reason.
 4. Run `node $SKILL/server.mjs url --session <session>`; it prints the URL
    (with `--lan` or `--tailscale` add `--all` so it prints the LAN or phone URL on the next line).
 5. Print ONE line: the URL (both URLs with `--lan` or `--tailscale`, the second exactly as printed,

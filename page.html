@@ -1144,7 +1144,8 @@ addEventListener("message", (e) => {
     if (video) {
       const v = $("zoom-video"), t = Number(d.time); v.src = d.src; v.setAttribute("aria-label", label); setRate(zoomRate);
       // an enlarged clip carries on from where it was paused on the board
-      if (t > 0 && Number.isFinite(t)) v.addEventListener("loadedmetadata", () => { v.currentTime = Math.min(t, v.duration || t); }, { once: true });
+      // (a property, not a listener, so a clip left before its metadata loaded cannot seek the next one)
+      v.onloadedmetadata = t > 0 && Number.isFinite(t) ? () => { v.currentTime = Math.min(t, v.duration || t); } : null;
     }
     else { $("zoom-img").src = d.src; $("zoom-img").alt = label; }
     zoomActions(video ? cleanActions(d.actions) : []);
@@ -1309,9 +1310,9 @@ addEventListener("keydown", (e) => {
   // Space plays / pauses a clip with the action bar wherever focus is in the view, Close and the bar's buttons
   // included (preventDefault keeps it from pressing them); only a text field would take it, and the view has none
   else if (e.key === " " && !$("zoom-strip").hidden && !(document.activeElement && document.activeElement.closest("input, textarea, [contenteditable]"))) { e.preventDefault(); zoomToggle(); }
-  // Tab cycles through the visible buttons (speed, Heatmap, Close, then play, the track and action rows) and never leaves the dialog
+  // Tab cycles through the visible buttons (speed, Heatmap, Close, then a clip's native controls or play, the track and action rows) and never leaves the dialog
   else if (e.key === "Tab") {
-    e.preventDefault(); const bs = [...$("zoom").querySelectorAll(".bar button, #zoom-play, #zoom-track, #zoom-acts button")].filter((b) => b.offsetParent);
+    e.preventDefault(); const bs = [...$("zoom").querySelectorAll(".bar button, #zoom-video[controls], #zoom-play, #zoom-track, #zoom-acts button")].filter((b) => b.offsetParent);
     const i = bs.indexOf(document.activeElement); bs[(i + (e.shiftKey ? -1 : 1) + bs.length) % bs.length].focus();
   }
   // the visual knows its own images, so it answers with grill-zoom for the next one (or nothing at either end)

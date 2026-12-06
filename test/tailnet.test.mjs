@@ -35,6 +35,14 @@ test("reasons: short, owner-free, and only the token ones count as token failure
   assert.equal(tailnet.reasonClass("something else"), null);
 });
 
+test("gate: a Q-encoded (RFC 2047) non-ASCII login matches its owner", () => {
+  assert.equal(tailnet.decodeHeader("=?utf-8?q?j=C3=B6_s?= =?UTF-8?Q?=C3=A9@example.com?="), "jö sé@example.com");
+  assert.equal(tailnet.decodeHeader("owner@example.com"), "owner@example.com");
+  const cfg = { port: 1, publicHost: "mac.ts.net:1", owner: "jösé@example.com", token: "t", tokenIssued: 0, ttl: 10 };
+  assert.equal(tailnet.gate({ host: "mac.ts.net:1", login: "=?utf-8?q?j=C3=B6s=C3=A9@example.com?=", token: "t", proxied: true, now: 1 }, cfg), null);
+  assert.equal(tailnet.gate({ host: "mac.ts.net:1", login: "=?utf-8?q?jos=C3=A9@example.com?=", token: "t", proxied: true, now: 1 }, cfg), tailnet.REASONS.owner);
+});
+
 test("isProxied: any one of the five proxy headers, never Host, Origin or cookie", () => {
   for (const h of tailnet.PROXY_HEADERS) assert.equal(tailnet.isProxied({ host: "127.0.0.1:1", [h]: "x" }), true, h);
   assert.equal(tailnet.PROXY_HEADERS.length, 5);
@@ -58,6 +66,7 @@ test("hardening: no-referrer and nosniff; the logged-out page says what to do", 
   assert.deepEqual(tailnet.SECURITY_HEADERS, { "referrer-policy": "no-referrer", "x-content-type-options": "nosniff" });
   assert.match(tailnet.loggedOutPage(), /This review link has expired or is invalid\. Ask the agent for a fresh link\./);
   assert.match(tailnet.loggedOutPage("<b>"), /&lt;b>/);
+  assert.doesNotMatch(tailnet.loggedOutPage("<b>"), /<b>/);
 });
 
 // A fake `tailscale` for publish/unpublish/sweep: run(args) against an in-memory serve config.
@@ -90,7 +99,7 @@ test("publish: records the mapping 0600 with its pid; unpublish turns it off and
   assert.deepEqual(tailnet.publish(8123, { run: f.run, registry, pid: 4242 }), { host: `${DNS}:8123`, owner: "owner@example.com" });
   assert.ok(f.calls.includes("serve --bg --https=8123 http://127.0.0.1:8123"));
   assert.deepEqual(JSON.parse(readFileSync(registry, "utf8")).map(({ port, pid, target }) => ({ port, pid, target })), [{ port: 8123, pid: 4242, target: "http://127.0.0.1:8123" }]);
-  assert.equal(statSync(registry).mode & 0o777, 0o600);
+  if (process.platform !== "win32") assert.equal(statSync(registry).mode & 0o777, 0o600);
   tailnet.unpublish(8123, { run: f.run, registry });
   assert.equal(f.calls.at(-1), "serve --https=8123 off");
   assert.deepEqual(JSON.parse(readFileSync(registry, "utf8")), []);
@@ -106,6 +115,16 @@ test("publish: a foreign mapping or Funnel on the port is refused and left alone
   assert.equal(tailnet.publish(8123, { run: funnelElsewhere.run }).host, `${DNS}:8123`, "Funnel on another port does not block this one");
   const reuse = fakeRun({ serve: mine(8123) });
   assert.equal(tailnet.publish(8123, { run: reuse.run }).host, `${DNS}:8123`);
+});
+
+test("publish: a mapping it cannot record is taken down again and reported", () => {
+  const dir = mkdtempSync(join(tmpdir(), "tailnet-"));
+  writeFileSync(join(dir, "file"), "");
+  const f = fakeRun();
+  const r = tailnet.publish(8123, { run: f.run, registry: join(dir, "file", "ts-mappings.json") });
+  assert.match(r.reason, /^could not record the mapping in /);
+  assert.equal(f.calls.at(-1), "serve --https=8123 off");
+  assert.deepEqual(f.serve.Web, {});
 });
 
 test("sweepStale: removes only recorded mappings whose pid is dead and that still point to their own port", () => {
@@ -124,6 +143,6 @@ test("sweepStale: removes only recorded mappings whose pid is dead and that stil
   assert.deepEqual(f.calls.filter((c) => c.endsWith("off")), ["serve --https=1001 off"]);
   assert.equal(f.serve.Web[`${DNS}:1002`].Handlers["/"].Proxy, "http://127.0.0.1:5555");
   assert.deepEqual(JSON.parse(readFileSync(registry, "utf8")), [{ port: 1003, pid: 13 }]);
-  assert.equal(statSync(registry).mode & 0o777, 0o600);
+  if (process.platform !== "win32") assert.equal(statSync(registry).mode & 0o777, 0o600);
   assert.deepEqual(tailnet.sweepStale({ run: f.run, registry: join(tmpdir(), "no-such-registry.json") }), [], "no registry, nothing to do");
 });
