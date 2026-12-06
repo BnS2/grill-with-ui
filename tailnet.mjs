@@ -1,6 +1,6 @@
 // Reference copy of the tailnet page kit. Copies: grill-with-ui/tailnet.mjs (this file, the
-// reference; manual-acceptance reaches it through grill-with-ui); planned: prompt-basket
-// scripts/tailnet.mjs and any later skill that serves a localhost page to the owner's phone.
+// reference; manual-acceptance reaches it through grill-with-ui); prompt-basket/scripts/tailnet.mjs
+// (Threadkeep); planned: any later skill that serves a localhost page to the owner's phone.
 // Change here first, then copy; test/tailnet-cases.json must pass in every copy.
 //
 // Node built-ins only, no project imports. A page server stays on 127.0.0.1 and
