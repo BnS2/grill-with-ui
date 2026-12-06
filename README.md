@@ -241,7 +241,14 @@ and `{type: "grill-zoom", src, label, kind, at, of, time}`
 shows a `data:image/png|jpeg|webp` image full screen, or a `data:video/mp4|webm` clip when `kind` is
 `"video"` (with 0.1×, 0.25×, 0.5× and 1× speed buttons; the choice carries to the next clip); optional
 `at` and `of` show its place in its group (such as `3 / 8`), and `time` starts a clip
-at that many seconds. A note is never sent until the user
+at that many seconds. A clip may also carry `actions`, a list sorted by `t` of
+`{t, kind, label, x, y, x2, y2}`: `t` is seconds from the clip's start, `kind` is `click`, `drag`, `key`,
+`type`, `scroll`, `other` or `change` (an unlabelled point where the screen changed; unknown kinds count as
+`other`), `label` is up to 200 characters shown as text, and `x`, `y` (and a drag's end `x2`, `y2`) are
+fractions 0 to 1 of the video picture. With actions, the view adds a list of them beside the clip (a click
+seeks to just before one and pauses), a strip under it with a tick per action that seeks on click or drag,
+a ring or drag arrow with its label over the picture around each moment, and a Heatmap button that shows
+every action's place at once and stays on across clips. Up to 500 actions are read; bad entries are dropped. A note is never sent until the user
 presses Send, and feedback is refused once the grill is finished. Back the other way, the page posts `{type: "grill-show", label}` when a question's **Look at**
 button opens the visual, so a visual can scroll to and highlight the figure with that label, and the page
 posts `{type: "grill-staged", notes, locked}` to the frame when it loads and whenever the staged
