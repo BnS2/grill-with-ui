@@ -288,8 +288,9 @@ folder, where the agent opens it, and the page shows the marker as a picture.
 The visual may post six messages to the page, and the page accepts them only from its own
 visual frame: `{type: "grill-open-question", id}` opens the question with that id (an unknown id is
 ignored) on its card, outlined for a moment, beside the visual when side by side and otherwise in
-the questions view; `{type: "grill-key", key: "v"}` switches views when V is pressed inside the
-visual, whose keys never reach the page; `{type: "grill-feedback", text}` stages a visual feedback note,
+the questions view; `{type: "grill-key", key}` runs the page's one-letter shortcut for a key pressed inside the
+visual, whose keys never reach the page (`v`, `s`, `f`, `d`, `t`, `l` or `m`; any other key, or any
+key while an image or clip is full screen, is ignored); `{type: "grill-feedback", text}` stages a visual feedback note,
 `{type: "grill-unstage", text}` removes one staged note, `{type: "grill-attach", id, data}`
 uploads a `data:image/…` URL and answers `{type: "grill-attached", id, ref}` (or `error`),
 and `{type: "grill-zoom", src, label, kind, at, of, time}`

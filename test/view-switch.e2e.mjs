@@ -37,7 +37,7 @@ ${["B1 · First case", "B2 · Second case", "B3 · Third case"].map((l, i) => `<
 window.got = [];
 addEventListener("message", (e) => { if (e.source !== parent) return; window.got.push(e.data);
   if (e.data.type === "grill-show") { const f = [...document.querySelectorAll("figure")].find((x) => x.dataset.label === e.data.label); if (f) scrollTo(0, f.offsetTop); } });
-addEventListener("keydown", (e) => { if (e.key === "v" && !e.target.closest("textarea")) parent.postMessage({ type: "grill-key", key: "v" }, "*"); });
+addEventListener("keydown", (e) => { if ("vsfdtlm".includes(e.key) && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat && !e.target.closest("textarea")) { e.preventDefault(); parent.postMessage({ type: "grill-key", key: e.key }, "*"); } });
 </script></body>`);
 
 const results = [];
@@ -202,6 +202,49 @@ try {
   for (const k of ["s", "d", "t", "l", "m"]) await page.keyboard.press(k);
   await page.evaluate(() => { document.getElementById("zoom").hidden = true; });
   check("keys: they do nothing while the full-screen view is open", (await snap()) === before);
+  // pressed with focus inside the visual, each key reaches the page as grill-key
+  // the message is asynchronous, so each press waits a moment for the page to act on it
+  const frameKey = async (k) => { await page.frameLocator("#visual-frame").locator("#open-2").focus(); await page.keyboard.press(k); await page.waitForTimeout(80); };
+  const panelH = () => page.locator("aside .head h3").textContent();
+  await frameKey("d");
+  check("frame keys: D shows the discussion", (await panelH()) === "Discussion");
+  await frameKey("f");
+  check("frame keys: F shows the visual's feedback", (await panelH()) === "Visual feedback");
+  await frameKey("s");
+  const sOff = JSON.stringify(await body(page)); await frameKey("s");
+  check("frame keys: S turns side by side off and on", sOff === '{"visualize":true,"split":false}' && JSON.stringify(await body(page)) === '{"visualize":true,"split":true}', sOff);
+  await frameKey("t"); const ft = await termsOpen(); await frameKey("t");
+  check("frame keys: T opens and closes Terms", ft && !(await termsOpen()));
+  await frameKey("l"); const fl = await levelsOpen(); await frameKey("l");
+  check("frame keys: L opens and closes Levels", fl && !(await levelsOpen()));
+  const fm0 = await mode(); await frameKey("m"); const fm1 = await mode();
+  await frameKey("m"); await frameKey("m");
+  check("frame keys: M changes the theme", fm1 !== fm0 && (await mode()) === fm0);
+  check("frame keys: the page leaves focus in the visual", await page.evaluate(() => document.activeElement.id) === "visual-frame");
+  await page.frameLocator("#visual-frame").locator("#ta").focus(); await page.keyboard.type("sfdtlm");
+  check("frame keys: typed in the visual's text box they stay text", (await page.frameLocator("#visual-frame").locator("#ta").inputValue()) === "sfdtlm" && (await snap()) === before);
+  const post = (key) => page.frameLocator("#visual-frame").locator("body").evaluate((b, key) => parent.postMessage({ type: "grill-key", key }, "*"), key);
+  for (const k of ["x", "S", "toString", "constructor", "", "Enter"]) await post(k);
+  await page.waitForTimeout(100);
+  check("frame keys: any other grill-key is ignored", (await snap()) === before && errors.length === 0, errors.join(" | "));
+  await page.evaluate(() => { document.getElementById("zoom").hidden = false; });
+  for (const k of ["s", "d", "t", "l", "m", "v"]) await post(k);
+  await page.waitForTimeout(100);
+  await page.evaluate(() => { document.getElementById("zoom").hidden = true; });
+  check("frame keys: ignored while the full-screen view is open", (await snap()) === before);
+  // a clicked button keeps focus, and the keys still work (none of them presses it)
+  await page.locator("#terms-toggle").click(); await page.locator("#terms-toggle").click();
+  await page.keyboard.press("d");
+  check("focused button: D works with the Terms button focused", (await panelH()) === "Discussion" && !(await termsOpen()));
+  await page.locator('.aside-tabs [data-panel="question"]').click(); await page.keyboard.press("f");
+  check("focused button: F works after clicking the Discussion tab", (await panelH()) === "Visual feedback");
+  await page.locator("#split-toggle").click(); await page.locator("#split-toggle").click();
+  await page.keyboard.press("s");
+  const sFocus = JSON.stringify(await body(page)); await page.keyboard.press("s");
+  check("focused button: S works with the Side by side button focused, once per press", sFocus === '{"visualize":true,"split":false}' && JSON.stringify(await body(page)) === '{"visualize":true,"split":true}', sFocus);
+  await page.locator("#theme-toggle").click(); await page.locator("#theme-toggle").click(); await page.locator("#theme-toggle").click();
+  await page.keyboard.press("t"); const bt = await termsOpen(); await page.keyboard.press("t");
+  check("focused button: T works with the theme button focused, and the theme is unchanged", bt && !(await termsOpen()) && (await snap()) === before);
   await page.keyboard.press("v");
   await page.waitForFunction(() => !document.body.classList.contains("visualize"));
   // the full-screen view shows its keys: esc on Close, the arrows when there are several items

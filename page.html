@@ -1232,8 +1232,10 @@ document.addEventListener("click", (e) => {
 // Side by side on or off, F and D pick the right panel side by side, T and L open Terms and Levels,
 // M changes the theme. None fires while typing (a text box, a contenteditable), with a modifier held,
 // on key repeat, or while an image or clip is full screen (its own keys, arrows included, belong to
-// that view). A key whose control is hidden does nothing.
-const plainKey = (e) => !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat && $("zoom").hidden;
+// that view). A key whose control is hidden does nothing. The visual forwards the same keys pressed
+// inside it as grill-key (it applies the typing, modifier and repeat checks itself); both paths run
+// shortcut(), which ignores any other key.
+const plainKey = (e) => !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat;
 const KEYS = {
   v: () => hasVisual() && toggleView(),
   s: () => !$("split-toggle").hidden && $("split-toggle").onclick(),
@@ -1243,9 +1245,10 @@ const KEYS = {
   l: () => !$("levels-toggle").hidden && $("levels-toggle").onclick(),
   m: () => $("theme-toggle").onclick(),
 };
+const shortcut = (k) => Object.hasOwn(KEYS, k) && $("zoom").hidden && (KEYS[k](), true);
 document.addEventListener("keydown", (e) => {
-  if (!KEYS[e.key] || !plainKey(e) || e.defaultPrevented || (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])"))) return;
-  e.preventDefault(); KEYS[e.key]();
+  if (!Object.hasOwn(KEYS, e.key) || !plainKey(e) || e.defaultPrevented || (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])"))) return;
+  if (shortcut(e.key)) e.preventDefault();
 });
 document.addEventListener("keydown", (e) => {
   if (!((e.metaKey || e.ctrlKey) && e.key === "Enter")) return;
@@ -1265,7 +1268,7 @@ poll();
 // Message bridge for the visual. The visual runs in a sandboxed frame with an opaque origin, so
 // it cannot touch this page; it may ask only to stage or unstage a feedback note (the user still
 // presses Send), to upload an image for a note, to show one of its images full screen, to open a
-// question this page has (by id), or to switch views (V pressed inside it). Messages from anything
+// question this page has (by id), or to run a one-letter shortcut pressed inside it (grill-key). Messages from anything
 // but that frame are ignored, and no request sends anything to the agent.
 addEventListener("message", (e) => {
   const d = e.data;
@@ -1274,9 +1277,9 @@ addEventListener("message", (e) => {
     local.vfeedback.push(d.text.trim()); commit();
   } else if (d.type === "grill-open-question" && typeof d.id === "string" && d.id.length <= 200 && byId(d.id)) {
     openQuestion(d.id);
-  } else if (d.type === "grill-key" && d.key === "v") {
-    // V pressed while focus was inside the visual: keys there never reach this page
-    if (hasVisual() && $("zoom").hidden) toggleView();
+  } else if (d.type === "grill-key" && typeof d.key === "string") {
+    // a shortcut pressed while focus was inside the visual: keys there never reach this page
+    shortcut(d.key);
   } else if (d.type === "grill-unstage" && typeof d.text === "string" && !locked()) {
     const i = local.vfeedback.lastIndexOf(d.text); if (i >= 0) { local.vfeedback.splice(i, 1); commit(); }
   } else if (d.type === "grill-attach" && typeof d.data === "string" && /^data:image\/[\w.+-]+;base64,/.test(d.data) && d.data.length <= 16e6 && !locked()) {
