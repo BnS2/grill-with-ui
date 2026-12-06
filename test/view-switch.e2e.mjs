@@ -1,7 +1,8 @@
 // Switching between the questions and the visual: the switch in reach at any scroll position
 // (header on wide screens, sticky footer on a phone), the V key, side by side on a wide screen,
 // the visual's way back to a question (grill-open-question, grill-key), each view keeping
-// its scroll position, Side by side as a setting apart from the view, and visible shortcut keycaps.
+// its scroll position, Side by side as a setting apart from the view, the one-letter shortcuts
+// (S, F, D, T, L, M) and their visible keycaps.
 // PLAYWRIGHT_PKG=/path/to/@playwright/test/index.mjs node test/view-switch.e2e.mjs
 // Optional GRILL_EVIDENCE_DIR saves screenshots.
 import { spawn, execFileSync } from "node:child_process";
@@ -21,7 +22,7 @@ const state = JSON.parse(readFileSync(stateFile, "utf8"));
 const long = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of a long body, so the card scrolls.`).join("\n");
 const question = (id, fig) => ({ id, round: 1, deps: [], title: `Case ${id.toUpperCase()}`, body: long, options: [{ k: "A", text: "Pass" }, { k: "B", text: "Fail" }],
   rec: { option: "A", why: "It passed." }, status: "open", durable: false, updated: false, thread: [], figures: [fig] });
-state.questions = [question("q1", "B1 · First case"), question("q2", "B2 · Second case"), question("q3", "B3 · Third case")];
+state.questions = [question("q1", "B1 · First case"), question("q2", "B2 · Second case"), { ...question("q3", "B3 · Third case"), level: "skim" }];
 state.agent = { status: "waiting", since: new Date().toISOString(), handled: 0 };
 state.visual = { kind: "prototype", version: 1, at: new Date().toISOString(), note: "Evidence", thread: [], stale: false };
 writeFileSync(stateFile, JSON.stringify(state, null, 2));
@@ -99,7 +100,7 @@ try {
   check("wide: Look at side by side scrolls the visual and keeps the card", Math.abs((await frameY(page)) - 1800) <= 2 && (await page.locator(".card h2").textContent()) === "Case Q3" && (await body(page)).split);
 
   // right panel switches between the visual's feedback and the discussion
-  check("wide: the right panel starts on the visual's feedback", (await page.locator("aside .head h3").textContent()) === "Visual feedback" && await page.locator(".aside-tabs [aria-pressed=true]").textContent() === "Visual feedback");
+  check("wide: the right panel starts on the visual's feedback", (await page.locator("aside .head h3").textContent()) === "Visual feedback" && await page.locator(".aside-tabs [aria-pressed=true]").getAttribute("data-panel") === "visual");
   await page.locator('.aside-tabs [data-panel="question"]').click();
   check("wide: the panel's Discussion tab shows the question's thread", (await page.locator("aside .head h3").textContent()) === "Discussion" && await page.locator("#thread-in").count() === 1);
   await page.locator('.aside-tabs [data-panel="visual"]').click();
@@ -154,6 +155,55 @@ try {
   check("wide: with the visual alone, open-question goes to the questions on that card", (await page.locator(".item.selected").getAttribute("data-q")) === "q1" && (await page.locator("main").evaluate((m) => m.scrollTop)) === 0);
   await page.locator("#terms-toggle").focus(); await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
   check("wide: a keyboard-focused button shows a focus ring", await page.evaluate(() => { const b = document.activeElement; return b.tagName === "BUTTON" && b.matches(":focus-visible") && getComputedStyle(b).outlineStyle === "solid"; }));
+  // the other one-letter shortcuts: S, F, D, T, L, M, each with its keycap and aria-keyshortcuts
+  const cap = async (sel, k) => (await page.locator(`${sel} kbd`).isVisible()) && (await page.locator(`${sel} kbd`).textContent()) === k
+    && (await page.locator(`${sel} kbd`).getAttribute("aria-hidden")) === "true" && (await page.locator(sel).getAttribute("aria-keyshortcuts")) === k.toLowerCase();
+  check("keys: S, T, L and M show their keycaps", await cap("#split-toggle", "S") && await cap("#terms-toggle", "T") && await cap("#levels-toggle", "L") && await cap("#theme-toggle", "M"));
+  await page.locator("main").click({ position: { x: 5, y: 5 } });
+  const seenS = [];
+  for (let i = 0; i < 3; i++) { await page.keyboard.press("s"); await page.waitForTimeout(60); seenS.push(`${(await body(page)).visualize}:${await pressed()}`); }
+  check("keys: S in the questions view flips the setting and never the view", seenS.join(",") === "false:true,false:false,false:true", seenS.join(","));
+  await page.keyboard.press("v");
+  check("keys: with S on, V opens side by side", JSON.stringify(await body(page)) === '{"visualize":true,"split":true}');
+  check("keys: the right panel tabs show F and D", await cap('.aside-tabs [data-panel="visual"]', "F") && await cap('.aside-tabs [data-panel="question"]', "D"));
+  await shot(page, "wide-keycaps-side-by-side.png");
+  await page.keyboard.press("d");
+  check("keys: D shows the discussion", (await page.locator("aside .head h3").textContent()) === "Discussion");
+  await page.keyboard.press("f");
+  check("keys: F shows the visual's feedback", (await page.locator("aside .head h3").textContent()) === "Visual feedback");
+  await page.keyboard.press("s");
+  check("keys: S in the visual view turns the card off and stays on the visual", JSON.stringify(await body(page)) === '{"visualize":true,"split":false}' && (await pressed()) === "false");
+  await page.keyboard.press("d");
+  check("keys: D does nothing without side by side", (await page.locator("aside .head h3").textContent()) === "Visual feedback");
+  await page.keyboard.press("s");
+  check("keys: S turns the card back on", JSON.stringify(await body(page)) === '{"visualize":true,"split":true}' && (await pressed()) === "true");
+  const termsOpen = () => page.locator("#terms").evaluate((t) => t.classList.contains("show"));
+  const levelsOpen = () => page.locator("#levels").evaluate((t) => t.classList.contains("show"));
+  await page.keyboard.press("t");
+  const t1 = await termsOpen(); await page.keyboard.press("t");
+  check("keys: T opens and closes Terms", t1 && !(await termsOpen()));
+  await page.keyboard.press("l");
+  const l1 = await levelsOpen(); await page.keyboard.press("l");
+  check("keys: L opens and closes Levels", l1 && !(await levelsOpen()));
+  const mode = () => page.locator("#theme-toggle").getAttribute("data-mode");
+  const m0 = await mode(); await page.keyboard.press("m"); const m1 = await mode(); await page.keyboard.press("m"); await page.keyboard.press("m");
+  check("keys: M changes the theme (three presses come back round)", m1 !== m0 && (await mode()) === m0, `${m0} ${m1}`);
+  // ignored in a text box, with a modifier, on repeat and while full screen
+  const snap = async () => JSON.stringify([await body(page), await pressed(), await page.locator("aside .head h3").textContent(), await termsOpen(), await levelsOpen(), await mode()]);
+  const before = await snap();
+  await page.locator("#feedback-in").focus(); await page.keyboard.type("sfdtlm");
+  check("keys: S F D T L M typed in a text box stay text", (await page.locator("#feedback-in").inputValue()) === "sfdtlm" && (await snap()) === before);
+  await page.locator("#feedback-in").fill(""); await page.locator("main").click({ position: { x: 5, y: 5 } });
+  for (const k of ["Shift+S", "Alt+s", "Alt+d", "Shift+T", "Alt+l", "Shift+M"]) await page.keyboard.press(k);
+  check("keys: with a modifier they do nothing", (await snap()) === before);
+  await page.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "s", repeat: true, bubbles: true })));
+  check("keys: a repeated key does nothing", (await snap()) === before);
+  await page.evaluate(() => { document.getElementById("zoom").hidden = false; });
+  for (const k of ["s", "d", "t", "l", "m"]) await page.keyboard.press(k);
+  await page.evaluate(() => { document.getElementById("zoom").hidden = true; });
+  check("keys: they do nothing while the full-screen view is open", (await snap()) === before);
+  await page.keyboard.press("v");
+  await page.waitForFunction(() => !document.body.classList.contains("visualize"));
   // the full-screen view shows its keys: esc on Close, the arrows when there are several items
   await vz.click();
   await page.frameLocator("#visual-frame").locator("#zoom-it").click();
@@ -170,6 +220,8 @@ try {
   await page.setViewportSize({ width: 1000, height: 800 });
   await vz.click();
   check("medium: below 1100 px the visual view is the visual alone and Side by side hides", JSON.stringify(await body(page)) === '{"visualize":true,"split":false}' && await page.locator("#split-toggle").isHidden());
+  await page.keyboard.press("s");
+  check("medium: S does nothing while Side by side is hidden", (await pressed()) === "true" && JSON.stringify(await body(page)) === '{"visualize":true,"split":false}');
   await vz.click();
   await page.close();
 
@@ -181,7 +233,8 @@ try {
   await ph.locator(".card").waitFor();
   const sw = ph.locator("#view-switch");
   check("phone: the switch sits in the footer and the header one is hidden", await sw.isVisible() && await ph.locator("header #visualize").isHidden() && (await sw.textContent()) === "Visual · v1");
-  check("phone: no keycaps on a touch screen", await ph.locator("footer .keys").isHidden() && await ph.locator("#split-toggle").isHidden());
+  check("phone: no keycaps on a touch screen", await ph.locator("footer .keys").isHidden() && await ph.locator("#split-toggle").isHidden()
+    && await ph.locator("header kbd").evaluateAll((ks) => ks.every((k) => getComputedStyle(k).display === "none")));
   await ph.evaluate(() => scrollTo(0, 700));
   await ph.waitForTimeout(100);
   const box = await sw.boundingBox();

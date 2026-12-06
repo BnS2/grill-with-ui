@@ -114,9 +114,23 @@ without switching views. Narrower screens show the visual alone and hide the but
 visual exists, the header button (on a phone, a button in the sticky footer, in reach at any
 scroll position) names the view it switches to, **Visual · v2** or **Questions**, and the **V**
 key does the same (not while typing in a box, with a modifier held, or while an image is full
-screen). Keyboard shortcuts show as keycaps where they apply: **V** on the header switch,
-**⌘↩** send in the footer, and **esc**, **← →** and **space** in the full-screen view; touch
-screens and phone-width windows hide them. Each view comes back where you left it; **Look at** and a
+screen). Keyboard shortcuts show as keycaps on the control they press; touch screens and
+phone-width windows hide them:
+
+| Key | Does |
+| --- | --- |
+| **V** | switch between the questions and the visual |
+| **S** | turn **Side by side** on or off (the setting only; screens 1100 px and wider) |
+| **F** / **D** | side by side, show the visual's feedback / the question's discussion in the right panel |
+| **T** | open or close **Terms** |
+| **L** | open or close **Levels** (once a question has a level) |
+| **M** | change the theme (system, light, dark) |
+| **⌘↩** | send (in a compose box, the first press stages its draft) |
+| **esc**, **← →**, **space** | close, step through, and play or pause in the full-screen view |
+
+The one-letter keys do nothing while you type in a box, with a modifier held, on key repeat, or
+while an image is full screen. While focus is inside the visual, only **V** reaches the page.
+Each view comes back where you left it; **Look at** and a
 visual's way back to a question go straight to their target. Undecided parts are drawn from the
 recommendations and marked "assumed"; feedback you add there ships with your next Send and
 redraws it; a note that contradicts an answered question reopens that question rather than

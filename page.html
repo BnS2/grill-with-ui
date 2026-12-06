@@ -438,23 +438,24 @@
   <button id="hdr-more" type="button" aria-expanded="false" aria-label="More controls" title="More controls">⋯</button>
   <span class="path" id="doc-path"></span>
   <span id="intent"></span>
-  <button id="levels-toggle" type="button" hidden>Levels</button>
+  <button id="levels-toggle" type="button" title="Importance levels (L)" aria-keyshortcuts="l" hidden>Levels<kbd aria-hidden="true">L</kbd></button>
   <div id="levels"><h4>Importance levels</h4>
     <div class="lv-row"><span class="sdot careful lvc-careful"></span><b>Decide carefully</b><span class="d">High stakes and a close call: your judgement changes the outcome.</span></div>
     <div class="lv-row"><span class="sdot yours lvc-yours"></span><b>Your call</b><span class="d">Taste or preference; the agent only has a lean.</span></div>
     <div class="lv-row"><span class="sdot check lvc-check"></span><b>Check</b><span class="d">Stakes are real but the answer is clear: read the why and confirm.</span></div>
     <div class="lv-row"><span class="sdot skim lvc-skim"></span><b>Skim</b><span class="d">Low stakes: accept unless something jumps out.</span></div>
   </div>
-  <button id="terms-toggle" type="button">Terms</button>
+  <button id="terms-toggle" type="button" title="Terms (T)" aria-keyshortcuts="t">Terms<kbd aria-hidden="true">T</kbd></button>
   <div id="terms"></div>
   <button id="visualize" type="button" hidden>Visualize</button>
-  <button id="split-toggle" type="button" aria-pressed="true" title="In the visual view, show the current question beside the visual" hidden>Side by side</button>
+  <button id="split-toggle" type="button" aria-pressed="true" title="In the visual view, show the current question beside the visual (S)" aria-keyshortcuts="s" hidden>Side by side<kbd aria-hidden="true">S</kbd></button>
   <span id="subagent-opt" hidden><input type="checkbox" id="use-subagent" checked><label for="use-subagent">Use subagent</label><span id="subagent-info" class="info" tabindex="0" role="img" aria-label="Using subagents frees up your main context for grilling. You can switch this off once you are done grilling to make the visualization build faster." data-tip="Using subagents frees up your main context for grilling. You can switch this off once you are done grilling to make the visualization build faster.">i</span></span>
   <span class="status"><span class="dot" id="agent-dot"></span><span id="agent-status">connecting…</span></span>
-  <button id="theme-toggle" type="button" data-mode="system">
+  <button id="theme-toggle" type="button" data-mode="system" aria-keyshortcuts="m">
     <svg class="i-system" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.7a6.3 6.3 0 0 1 0 12.6z" fill="currentColor"/></svg>
     <svg class="i-light" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.5"/><g stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 1v1.8M8 13.2V15M1 8h1.8M13.2 8H15M3 3l1.3 1.3M11.7 11.7L13 13M13 3l-1.3 1.3M4.3 11.7L3 13"/></g></svg>
     <svg class="i-dark" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.5A6 6 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+    <kbd aria-hidden="true">M</kbd>
   </button>
   <div id="progress"></div>
 </header>
@@ -944,7 +945,7 @@ function renderHeader() {
   }
   else { intentEl.textContent = ""; intentEl.title = ""; intentEl.classList.remove("show", "open", "clamped"); intentOpen = false; }
   const terms = Array.isArray(S.terms) ? S.terms : [];
-  $("terms-toggle").textContent = `Terms${terms.length ? " · " + terms.length : ""}`;
+  $("terms-toggle").innerHTML = `<span class="lbl">Terms${terms.length ? " · " + terms.length : ""}</span><kbd aria-hidden="true">T</kbd>`;
   $("terms").innerHTML = terms.length
     ? terms.map((t) => `<div class="term"><b>${esc(t.term)}</b> — ${md(t.def)}${t.avoid && t.avoid.length ? `<div class="avoid">Avoid: ${t.avoid.map(esc).join(", ")}</div>` : ""}</div>`).join("")
     : `<div class="term" style="color:var(--ink-3)">No terms yet. The agent adds vocabulary here as it settles.</div>`;
@@ -1138,10 +1139,11 @@ function renderAside() {
 function panelTabs() {
   if (!isSplit()) return "";
   const vis = panelIsVisual(), q = byId(selected);
-  return `<div class="aside-tabs" role="group" aria-label="Right panel"><button type="button" data-panel="visual" aria-pressed="${vis}">Visual feedback</button>`
-    + `<button type="button" data-panel="question" aria-pressed="${!vis}">Discussion${q ? " · " + esc(q.id).toUpperCase() : ""}</button></div>`;
+  return `<div class="aside-tabs" role="group" aria-label="Right panel"><button type="button" data-panel="visual" aria-pressed="${vis}" title="Visual feedback (F)" aria-keyshortcuts="f">Visual feedback<kbd aria-hidden="true">F</kbd></button>`
+    + `<button type="button" data-panel="question" aria-pressed="${!vis}" title="Discussion (D)" aria-keyshortcuts="d">Discussion${q ? " · " + esc(q.id).toUpperCase() : ""}<kbd aria-hidden="true">D</kbd></button></div>`;
 }
-function bindPanelTabs(aside) { aside.querySelectorAll("[data-panel]").forEach((b) => (b.onclick = () => { local.panel = b.dataset.panel; save(); render(); })); }
+const setPanel = (p) => { local.panel = p; save(); render(); };
+function bindPanelTabs(aside) { aside.querySelectorAll("[data-panel]").forEach((b) => (b.onclick = () => setPanel(b.dataset.panel))); }
 function renderFeedback(aside) {
   const v = visual(); const lk = locked(); const d = local.drafts.__visual || {};
   const thread = Array.isArray(v.thread) ? v.thread : [];
@@ -1214,7 +1216,7 @@ const applyTheme = () => {
   document.documentElement.dataset.theme = theme;
   const b = $("theme-toggle");
   b.dataset.mode = theme;
-  b.title = b.ariaLabel = `Theme: ${theme} — click to change`;
+  b.title = b.ariaLabel = `Theme: ${theme} — click to change`; b.title += " (M)";
 };
 $("theme-toggle").onclick = () => {
   theme = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
@@ -1226,13 +1228,24 @@ document.addEventListener("click", (e) => {
   if (!e.target.closest("#terms") && !e.target.closest("#terms-toggle")) $("terms").classList.remove("show");
   if (!e.target.closest("#levels") && !e.target.closest("#levels-toggle")) $("levels").classList.remove("show");
 });
-// V switches views, except while typing (a text box, a contenteditable), with a modifier held, or
-// while an image or clip is full screen (its own keys, arrows included, belong to that view).
-const viewKey = (e) => e.key === "v" && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat && $("zoom").hidden;
+// One-letter shortcuts, each pressing the control that shows its keycap: V switches views, S turns
+// Side by side on or off, F and D pick the right panel side by side, T and L open Terms and Levels,
+// M changes the theme. None fires while typing (a text box, a contenteditable), with a modifier held,
+// on key repeat, or while an image or clip is full screen (its own keys, arrows included, belong to
+// that view). A key whose control is hidden does nothing.
+const plainKey = (e) => !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat && $("zoom").hidden;
+const KEYS = {
+  v: () => hasVisual() && toggleView(),
+  s: () => !$("split-toggle").hidden && $("split-toggle").onclick(),
+  f: () => isSplit() && setPanel("visual"),
+  d: () => isSplit() && setPanel("question"),
+  t: () => $("terms-toggle").onclick(),
+  l: () => !$("levels-toggle").hidden && $("levels-toggle").onclick(),
+  m: () => $("theme-toggle").onclick(),
+};
 document.addEventListener("keydown", (e) => {
-  if (!viewKey(e) || e.defaultPrevented || (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])"))) return;
-  if (!hasVisual()) return;
-  e.preventDefault(); toggleView();
+  if (!KEYS[e.key] || !plainKey(e) || e.defaultPrevented || (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])"))) return;
+  e.preventDefault(); KEYS[e.key]();
 });
 document.addEventListener("keydown", (e) => {
   if (!((e.metaKey || e.ctrlKey) && e.key === "Enter")) return;
