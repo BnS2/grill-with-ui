@@ -42,6 +42,11 @@ addEventListener("keydown", (e) => { if ("vsfdtlm".includes(e.key) && e.key.leng
 
 const results = [];
 const check = (name, ok, extra = "") => { results.push({ name, ok }); if (!ok) console.log("FAIL", name, extra); };
+// each key once with each modifier held, dispatched on the focused element as the browser would
+const withModifiers = (page, keys) => page.evaluate((keys) => {
+  for (const key of keys) for (const mod of ["shiftKey", "altKey", "ctrlKey", "metaKey"])
+    (document.activeElement || document.body).dispatchEvent(new KeyboardEvent("keydown", { key, [mod]: true, bubbles: true, cancelable: true }));
+}, keys);
 const child = spawn(process.execPath, [server, "serve", "--session", session], { env, stdio: ["ignore", "pipe", "inherit"] });
 let browser;
 try {
@@ -109,7 +114,8 @@ try {
   await page.locator("#feedback-in").focus(); await page.keyboard.press("v");
   check("wide: V typed in a text box stays text", (await page.locator("#feedback-in").inputValue()) === "v" && (await body(page)).visualize);
   await page.locator("#feedback-in").fill(""); await page.locator("main").click({ position: { x: 5, y: 5 } });
-  await page.keyboard.press("Shift+V"); await page.keyboard.press("Alt+v");
+  // synthetic keydowns keep the key lowercase: a real Shift+V arrives as "V", which no shortcut matches anyway
+  await withModifiers(page, ["v"]);
   check("wide: V with a modifier does nothing", (await body(page)).visualize);
   await page.evaluate(() => { document.getElementById("zoom").hidden = false; });
   await page.keyboard.press("v");
@@ -194,7 +200,7 @@ try {
   await page.locator("#feedback-in").focus(); await page.keyboard.type("sfdtlm");
   check("keys: S F D T L M typed in a text box stay text", (await page.locator("#feedback-in").inputValue()) === "sfdtlm" && (await snap()) === before);
   await page.locator("#feedback-in").fill(""); await page.locator("main").click({ position: { x: 5, y: 5 } });
-  for (const k of ["Shift+S", "Alt+s", "Alt+d", "Shift+T", "Alt+l", "Shift+M"]) await page.keyboard.press(k);
+  await withModifiers(page, ["s", "f", "d", "t", "l", "m"]);
   check("keys: with a modifier they do nothing", (await snap()) === before);
   await page.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "s", repeat: true, bubbles: true })));
   check("keys: a repeated key does nothing", (await snap()) === before);

@@ -113,8 +113,8 @@ setting is on, in either view, and pressing it turns the card beside the visual 
 without switching views. Narrower screens show the visual alone and hide the button. Once a
 visual exists, the header button (on a phone, a button in the sticky footer, in reach at any
 scroll position) names the view it switches to, **Visual · v2** or **Questions**, and the **V**
-key does the same (not while typing in a box, with a modifier held, or while an image is full
-screen). Keyboard shortcuts show as keycaps on the control they press; touch screens and
+key does the same (not while typing in a box, with a modifier held, or while an image or clip is
+full screen). Keyboard shortcuts show as keycaps on the control they press; touch screens and
 phone-width windows hide them:
 
 | Key | Does |
@@ -129,7 +129,8 @@ phone-width windows hide them:
 | **esc**, **← →**, **space** | close, step through, and play or pause in the full-screen view |
 
 The one-letter keys do nothing while you type in a box, with a modifier held, on key repeat, or
-while an image is full screen. While focus is inside the visual, only **V** reaches the page.
+while an image or clip is full screen. While focus is inside the visual, all seven reach the page
+when the visual forwards them as a `grill-key` message (described below).
 Each view comes back where you left it; **Look at** and a
 visual's way back to a question go straight to their target. Undecided parts are drawn from the
 recommendations and marked "assumed"; feedback you add there ships with your next Send and
