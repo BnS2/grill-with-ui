@@ -68,8 +68,10 @@ The patch is shaped like `state.json` (schema at the end):
   visual's figures the question is about (a board or a `--compare` pair, labelled exactly as in
   the visual); the page shows a **Look at** button for each that opens the visual and asks it
   (`grill-show`) to scroll to that figure. A board visual does; a drawn visual that does not
-  handle the message just opens. Give it whenever the question's body points at the visual. An unknown id without `title` is
-  an error, not a new question (ids are case-sensitive: `q7`, never `Q7`).
+  handle the message just opens. The page also tells the visual which question names each
+  figure, so a board visual shows a way back to that question on the figure. Give it whenever
+  the question's body points at the visual. An unknown id without `title` is an error, not a new
+  question (ids are case-sensitive: `q7`, never `Q7`).
 - `thread` (on a question and on `visual`) and `visual.queued` append: list only the new
   messages or bullets.
 - `terms` is keyed by `term`: a known term is replaced whole, a new one appended.
