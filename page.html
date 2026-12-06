@@ -826,6 +826,9 @@ function withThreadScroll(fn) {
   const el = $("aside").querySelector(".msgs");
   const was = el && { key: shownThread, top: el.scrollTop, bottom: el.scrollHeight > el.clientHeight + BOTTOM_SLACK && el.scrollHeight - el.scrollTop - el.clientHeight <= BOTTOM_SLACK };
   fn();
+  // every new comment box gets its Add image row now, not from the MutationObserver after this
+  // returns: that row grows the compose box and so shrinks the panel after it was pinned to the bottom
+  enhance();
   shownThread = threadKey();
   const now = $("aside").querySelector(".msgs");
   if (now && was && was.key === shownThread) now.scrollTop = was.bottom ? now.scrollHeight : was.top;
