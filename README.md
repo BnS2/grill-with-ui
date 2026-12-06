@@ -108,11 +108,15 @@ real page it changes, with the app's own look. It appears in place of the questi
 with its own feedback thread on the right. On a screen at least 1100 px wide the visual view is
 **Side by side** by default: the visual on the left, the current question's card and the right
 panel on the right, whose buttons switch it between the visual's feedback and the question's
-discussion; the **Side by side** header button turns the card off or on. Narrower screens show
-the visual alone. Once a visual exists, the header button (on a phone, a button in the sticky
-footer, in reach at any scroll position) names the view it switches to, **Visual · v2** or
-**Questions**, and the **V** key does the same (not while typing in a box, with a modifier held,
-or while an image is full screen). Each view comes back where you left it; **Look at** and a
+discussion. **Side by side** in the header is a setting, not a view: it shows pressed while the
+setting is on, in either view, and pressing it turns the card beside the visual off or on
+without switching views. Narrower screens show the visual alone and hide the button. Once a
+visual exists, the header button (on a phone, a button in the sticky footer, in reach at any
+scroll position) names the view it switches to, **Visual · v2** or **Questions**, and the **V**
+key does the same (not while typing in a box, with a modifier held, or while an image is full
+screen). Keyboard shortcuts show as keycaps where they apply: **V** on the header switch,
+**⌘↩** send in the footer, and **esc**, **← →** and **space** in the full-screen view; touch
+screens and phone-width windows hide them. Each view comes back where you left it; **Look at** and a
 visual's way back to a question go straight to their target. Undecided parts are drawn from the
 recommendations and marked "assumed"; feedback you add there ships with your next Send and
 redraws it; a note that contradicts an answered question reopens that question rather than

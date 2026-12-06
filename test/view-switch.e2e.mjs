@@ -1,7 +1,7 @@
 // Switching between the questions and the visual: the switch in reach at any scroll position
 // (header on wide screens, sticky footer on a phone), the V key, side by side on a wide screen,
-// the visual's way back to a question (grill-open-question, grill-key), and each view keeping
-// its scroll position.
+// the visual's way back to a question (grill-open-question, grill-key), each view keeping
+// its scroll position, Side by side as a setting apart from the view, and visible shortcut keycaps.
 // PLAYWRIGHT_PKG=/path/to/@playwright/test/index.mjs node test/view-switch.e2e.mjs
 // Optional GRILL_EVIDENCE_DIR saves screenshots.
 import { spawn, execFileSync } from "node:child_process";
@@ -30,6 +30,7 @@ writeFileSync(stateFile, JSON.stringify(state, null, 2));
 writeFileSync(join(session, "visual.html"), `<!doctype html><title>fixture</title><body style="margin:0">
 ${["B1 · First case", "B2 · Second case", "B3 · Third case"].map((l, i) => `<figure data-label="${l}" style="height:900px;margin:0;border-bottom:1px solid #ccc"><figcaption>${l}</figcaption><button id="open-${i + 1}" onclick="parent.postMessage({type:'grill-open-question',id:'q${i + 1}'},'*')">Back to Q${i + 1}</button></figure>`).join("")}
 <button id="open-bad" onclick="parent.postMessage({type:'grill-open-question',id:'nope'},'*')">bad</button>
+<button id="zoom-it" onclick="parent.postMessage({type:'grill-zoom',src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',label:'Board',kind:'image',at:1,of:3},'*')">zoom</button>
 <textarea id="ta"></textarea>
 <script>
 window.got = [];
@@ -58,15 +59,18 @@ try {
   const errors = []; page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(url);
   await page.locator(".card").waitFor();
-  const vz = page.locator("#visualize");
-  check("wide: the header switch names where it goes and its key", (await vz.textContent()) === "Visual · v1" && (await vz.getAttribute("title")) === "Show the visual (V)" && (await vz.getAttribute("aria-keyshortcuts")) === "v");
-  check("wide: Side by side shows, not pressed; the footer switch stays hidden", await page.locator("#split-toggle").isVisible() && (await page.locator("#split-toggle").getAttribute("aria-pressed")) === "false" && await page.locator("#view-switch").isHidden());
+  const vz = page.locator("#visualize"), vzLabel = () => vz.locator(".lbl").textContent();
+  const sp = page.locator("#split-toggle"), pressed = () => sp.getAttribute("aria-pressed");
+  check("wide: the header switch names where it goes and its key", (await vzLabel()) === "Visual · v1" && (await vz.getAttribute("title")) === "Show the visual (V)" && (await vz.getAttribute("aria-keyshortcuts")) === "v");
+  check("wide: the header switch shows its V keycap, hidden from its accessible name", await vz.locator("kbd").isVisible() && (await vz.locator("kbd").textContent()) === "V" && (await vz.locator("kbd").getAttribute("aria-hidden")) === "true");
+  check("wide: the footer shows the send keycaps", await page.locator("footer .keys").isVisible() && (await page.locator("footer .keys kbd").allTextContents()).join("") === "⌘↩");
+  check("wide: Side by side shows the setting, on by default, in the questions view; the footer switch stays hidden", await sp.isVisible() && (await pressed()) === "true" && await page.locator("#view-switch").isHidden());
   check("wide: the page itself never scrolls, so the header switch is always on screen", await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1));
   await page.locator(".item", { hasText: "Q2" }).click();
   await page.locator("main").evaluate((m) => { m.scrollTop = 400; });
   await page.waitForTimeout(100);
   await page.keyboard.press("v");
-  check("wide: V opens the visual, side by side by default", JSON.stringify(await body(page)) === '{"visualize":true,"split":true}' && (await page.locator("#split-toggle").getAttribute("aria-pressed")) === "true");
+  check("wide: V opens the visual, side by side by default", JSON.stringify(await body(page)) === '{"visualize":true,"split":true}' && (await pressed()) === "true");
   check("wide: side by side keeps the card where it was", Math.abs((await page.locator("main").evaluate((m) => m.scrollTop)) - 400) <= 1);
   await page.frameLocator("#visual-frame").locator("#open-1").waitFor();
   const g0 = await got(page);
@@ -113,15 +117,30 @@ try {
   await page.frameLocator("#visual-frame").locator("#open-2").focus();
   await page.keyboard.press("v");
   await page.waitForFunction(() => !document.body.classList.contains("visualize"));
-  check("wide: V pressed inside the visual switches to the questions (grill-key)", (await vz.textContent()) === "Visual · v1" && (await vz.getAttribute("title")) === "Show the visual (V)");
+  check("wide: V pressed inside the visual switches to the questions (grill-key)", (await vzLabel()) === "Visual · v1" && (await vz.getAttribute("title")) === "Show the visual (V)");
 
-  // visual alone (Side by side off): the card pane hides and comes back where it was
+  // V only switches views: the Side by side setting stays as it is through any number of presses
+  await page.locator("main").click({ position: { x: 5, y: 5 } });
+  const seen = [];
+  for (let i = 0; i < 4; i++) { await page.keyboard.press("v"); await page.waitForTimeout(60); seen.push(`${(await body(page)).visualize}:${await pressed()}`); }
+  check("wide: V flips the view and never the Side by side pressed state", seen.join(",") === "true:true,false:true,true:true,false:true", seen.join(","));
+
+  // Side by side only changes the setting: never the view, in either view
   await page.locator(".item", { hasText: "Q2" }).click();
   await page.locator("main").evaluate((m) => { m.scrollTop = 300; });
   await page.waitForTimeout(100);
-  await page.locator("#split-toggle").click(); // from the questions: the visual, side by side
-  await page.locator("#split-toggle").click(); // and off: the visual alone
-  check("wide: Side by side off leaves the visual alone", JSON.stringify(await body(page)) === '{"visualize":true,"split":false}' && await page.locator("main").isHidden());
+  await sp.click();
+  check("wide: Side by side in the questions view turns the setting off and stays on the questions", !(await body(page)).visualize && (await pressed()) === "false" && Math.abs((await page.locator("main").evaluate((m) => m.scrollTop)) - 300) <= 1);
+  const seenOff = [];
+  for (let i = 0; i < 2; i++) { await page.keyboard.press("v"); await page.waitForTimeout(60); seenOff.push(`${(await body(page)).visualize}:${await pressed()}`); }
+  check("wide: with the setting off, V still keeps it off", seenOff.join(",") === "true:false,false:false", seenOff.join(","));
+  await page.keyboard.press("v");
+  check("wide: the visual view with the setting off is the visual alone", JSON.stringify(await body(page)) === '{"visualize":true,"split":false}' && await page.locator("main").isHidden());
+  await sp.click();
+  check("wide: Side by side in the visual view turns the card on and stays on the visual", JSON.stringify(await body(page)) === '{"visualize":true,"split":true}' && (await pressed()) === "true");
+  await sp.click();
+  check("wide: Side by side off leaves the visual alone", JSON.stringify(await body(page)) === '{"visualize":true,"split":false}' && await page.locator("main").isHidden() && (await pressed()) === "false");
+  await shot(page, "wide-visual-alone.png");
   await page.frameLocator("#visual-frame").locator("body").evaluate(() => scrollTo(0, 1000));
   await page.keyboard.press("v");
   await page.waitForFunction(() => !document.body.classList.contains("visualize"));
@@ -135,6 +154,16 @@ try {
   check("wide: with the visual alone, open-question goes to the questions on that card", (await page.locator(".item.selected").getAttribute("data-q")) === "q1" && (await page.locator("main").evaluate((m) => m.scrollTop)) === 0);
   await page.locator("#terms-toggle").focus(); await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
   check("wide: a keyboard-focused button shows a focus ring", await page.evaluate(() => { const b = document.activeElement; return b.tagName === "BUTTON" && b.matches(":focus-visible") && getComputedStyle(b).outlineStyle === "solid"; }));
+  // the full-screen view shows its keys: esc on Close, the arrows when there are several items
+  await vz.click();
+  await page.frameLocator("#visual-frame").locator("#zoom-it").click();
+  await page.locator("#zoom").waitFor();
+  check("wide: the full-screen view shows esc on Close and the arrow keycaps", await page.locator("#zoom-close kbd").isVisible() && (await page.locator("#zoom-close").getAttribute("aria-keyshortcuts")) === "Escape"
+    && (await page.locator("#zoom-hint .keys kbd").allTextContents()).join("") === "←→");
+  await shot(page, "wide-zoom-keys.png");
+  await page.keyboard.press("Escape");
+  check("wide: esc closes the full-screen view", await page.locator("#zoom").isHidden());
+  await vz.click();
   check("wide: no page errors", errors.length === 0, errors.join(" | "));
 
   // ---- narrower desktop: no side by side ----
@@ -152,6 +181,7 @@ try {
   await ph.locator(".card").waitFor();
   const sw = ph.locator("#view-switch");
   check("phone: the switch sits in the footer and the header one is hidden", await sw.isVisible() && await ph.locator("header #visualize").isHidden() && (await sw.textContent()) === "Visual · v1");
+  check("phone: no keycaps on a touch screen", await ph.locator("footer .keys").isHidden() && await ph.locator("#split-toggle").isHidden());
   await ph.evaluate(() => scrollTo(0, 700));
   await ph.waitForTimeout(100);
   const box = await sw.boundingBox();

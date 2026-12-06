@@ -119,10 +119,16 @@
   #visual-wait { display: flex; align-items: center; justify-content: center; gap: 10px; height: 100%; color: var(--ink-3); font-size: 14px; background: var(--panel); }
   #visual-wait[hidden], #visual-frame[hidden] { display: none; }
   /* Switching views. The header button (or, on a phone, the footer one) names the view it goes to;
-     V does the same from anywhere but a text box. Side by side is the wide-screen form of the
-     visual view: the visual on the left, the current question's card and the right panel on the right. */
+     V does the same from anywhere but a text box. Side by side is a setting, not a view: on a wide
+     screen it shows the visual view as the visual on the left, the current question's card and the
+     right panel on the right. Its button shows the setting in either view and never switches views. */
   #view-switch { display: none; }
   #split-toggle { font-size: 13px; padding: 6px 12px; }
+  /* Keyboard shortcuts show as keycaps on the control they press (or in a hint beside it). Touch
+     screens and phones have no keyboard to show them for. */
+  kbd { font: 500 11px/1 var(--sans); padding: 2px 5px; border-radius: 4px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink-3); }
+  button kbd { margin-left: 8px; }
+  .keys { display: inline-flex; gap: 4px; align-items: center; }
   #split-toggle[aria-pressed="true"] { background: var(--hover); border-color: var(--ink-3); }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .aside-tabs { display: flex; gap: 6px; margin-top: 10px; }
@@ -339,8 +345,8 @@
      working, because .spin has border-right-color:transparent and reads as a broken
      ring, and #progress::after starts at left:-30% so a stopped one is invisible.
      Those fade instead, legible with nothing moving. */
-  /* touch screens have no keyboard shortcut to show */
-  @media (hover: none) { footer .hint { display: none; } }
+  /* touch screens and phones have no keyboard shortcut to show */
+  @media (hover: none), (max-width: 760px) { .keys, button kbd { display: none; } }
 
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
@@ -363,6 +369,8 @@
   #zoom .bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; color: #fff; font: 14px var(--sans); }
   #zoom .bar b { flex: 1; font-weight: 600; }
   #zoom .bar button { background: #27272a; color: #fff; border-color: #52525b; }
+  #zoom .bar kbd { background: #18181b; border-color: #52525b; color: #d4d4d8; }
+  #zoom-hint { display: inline-flex; gap: 14px; align-items: center; }
   #zoom .pane { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: center; }
   /* opens fitted to the screen (all of it visible); a tap zooms to the full width and scrolls. Only a
      zoomed image scrolls: a fitted pane never does, so no scroll position can slide the picture out of view. */
@@ -440,7 +448,7 @@
   <button id="terms-toggle" type="button">Terms</button>
   <div id="terms"></div>
   <button id="visualize" type="button" hidden>Visualize</button>
-  <button id="split-toggle" type="button" aria-pressed="false" title="Show the visual and the current question together" hidden>Side by side</button>
+  <button id="split-toggle" type="button" aria-pressed="true" title="In the visual view, show the current question beside the visual" hidden>Side by side</button>
   <span id="subagent-opt" hidden><input type="checkbox" id="use-subagent" checked><label for="use-subagent">Use subagent</label><span id="subagent-info" class="info" tabindex="0" role="img" aria-label="Using subagents frees up your main context for grilling. You can switch this off once you are done grilling to make the visualization build faster." data-tip="Using subagents frees up your main context for grilling. You can switch this off once you are done grilling to make the visualization build faster.">i</span></span>
   <span class="status"><span class="dot" id="agent-dot"></span><span id="agent-status">connecting…</span></span>
   <button id="theme-toggle" type="button" data-mode="system">
@@ -452,13 +460,13 @@
 </header>
 <nav id="nav"><div class="empty">Connecting…</div></nav>
 <main id="main"></main>
-<div id="zoom" hidden role="dialog" aria-modal="true" aria-label="Full-screen view"><div class="bar"><b id="zoom-label"></b><span id="zoom-pos"></span><span id="zoom-hint"></span><span id="zoom-speed" role="group" aria-label="Playback speed" hidden><button type="button" data-rate="0.1">0.1×</button><button type="button" data-rate="0.25">0.25×</button><button type="button" data-rate="0.5">0.5×</button><button type="button" data-rate="1">1×</button></span><button type="button" id="zoom-heat" aria-pressed="false" hidden>Heatmap</button><button type="button" id="zoom-close">Close</button></div><div id="zoom-body"><div id="zoom-main"><div class="pane"><img id="zoom-img" alt=""><video id="zoom-video" controls playsinline hidden></video><svg id="zoom-mark" aria-hidden="true"></svg><div id="zoom-strip" hidden><button type="button" id="zoom-play" aria-label="Play"></button><span id="zoom-time">0:00.0 / 0:00.0</span><div id="zoom-track" role="slider" tabindex="0" aria-label="Clip position" aria-valuemin="0"><div class="track"></div><div class="head"></div></div></div></div></div><div id="zoom-acts" role="group" aria-label="Actions in this clip" hidden></div></div></div>
+<div id="zoom" hidden role="dialog" aria-modal="true" aria-label="Full-screen view"><div class="bar"><b id="zoom-label"></b><span id="zoom-pos"></span><span id="zoom-hint"></span><span id="zoom-speed" role="group" aria-label="Playback speed" hidden><button type="button" data-rate="0.1">0.1×</button><button type="button" data-rate="0.25">0.25×</button><button type="button" data-rate="0.5">0.5×</button><button type="button" data-rate="1">1×</button></span><button type="button" id="zoom-heat" aria-pressed="false" hidden>Heatmap</button><button type="button" id="zoom-close" aria-keyshortcuts="Escape">Close<kbd aria-hidden="true">esc</kbd></button></div><div id="zoom-body"><div id="zoom-main"><div class="pane"><img id="zoom-img" alt=""><video id="zoom-video" controls playsinline hidden></video><svg id="zoom-mark" aria-hidden="true"></svg><div id="zoom-strip" hidden><button type="button" id="zoom-play" aria-label="Play" aria-keyshortcuts="Space"></button><span id="zoom-time">0:00.0 / 0:00.0</span><div id="zoom-track" role="slider" tabindex="0" aria-label="Clip position" aria-valuemin="0"><div class="track"></div><div class="head"></div></div></div></div></div><div id="zoom-acts" role="group" aria-label="Actions in this clip" hidden></div></div></div>
 <section id="visual"><div id="visual-strip"></div><div id="visual-wait" hidden><span class="spin"></span>Drawing the first version…</div><iframe id="visual-frame" title="Visual" sandbox="allow-scripts"></iframe></section>
 <aside id="aside"></aside>
 <footer>
   <span class="staged-list" id="staged-list"></span>
   <span class="warn" id="send-why"></span>
-  <span class="hint">⌘↩ send</span>
+  <span class="hint keys"><kbd>⌘</kbd><kbd>↩</kbd> send</span>
   <button id="view-switch" type="button" aria-keyshortcuts="v" hidden>Visual</button>
   <span id="finish-area"></span>
   <button class="primary" id="send" type="button" disabled>Send to Agent</button>
@@ -638,7 +646,9 @@ const drawStuck = () => { const d = drawing(); return !!d && Date.now() - Date.p
 const activeView = () => (local.view === "visualize" && hasVisual() ? "visualize" : "questions");
 // Side by side needs room for both: below this width the visual view is the visual alone.
 const wideMQ = matchMedia("(min-width: 1100px)");
-const isSplit = () => activeView() === "visualize" && local.split !== false && wideMQ.matches;
+// The setting (local.split, on unless turned off) is kept apart from the view: it only shapes the visual view.
+const splitOn = () => local.split !== false;
+const isSplit = () => activeView() === "visualize" && splitOn() && wideMQ.matches;
 // The right panel shows the visual's feedback in the visual view, unless side by side was set to the discussion.
 const panelIsVisual = () => activeView() === "visualize" && !(isSplit() && local.panel === "question");
 // A multi question takes a set of options: rec.options and answer.options. A single one
@@ -950,9 +960,13 @@ function renderVisualizeButton() {
   sw.hidden = sp.hidden = !hasVisual(); sp.hidden ||= !wideMQ.matches;
   if (hasVisual()) {
     const back = activeView() === "visualize";
-    for (const x of [b, sw]) { x.hidden = false; x.disabled = false; x.textContent = back ? "Questions" : `Visual · v${v.version}`;
+    const label = back ? "Questions" : `Visual · v${v.version}`;
+    for (const x of [b, sw]) { x.hidden = false; x.disabled = false; x.textContent = label;
       x.title = (back ? "Back to the questions" : "Show the visual") + " (V)"; x.setAttribute("aria-keyshortcuts", "v"); }
-    sp.setAttribute("aria-pressed", String(isSplit()));
+    // the header switch shows its key; the footer one is for phones, which have no keyboard
+    b.innerHTML = `<span class="lbl">${esc(label)}</span><kbd aria-hidden="true">V</kbd>`;
+    // pressed shows the setting, the same in either view
+    sp.setAttribute("aria-pressed", String(splitOn()));
     return;
   }
   b.removeAttribute("aria-keyshortcuts");
@@ -1187,8 +1201,8 @@ $("intent").onclick = () => { if ($("intent").classList.contains("show")) { inte
 $("use-subagent").onchange = (e) => { local.subagent = e.target.checked; commit(); };
 $("visualize").onclick = () => { if (hasVisual()) toggleView(); else visualize(); };
 $("view-switch").onclick = toggleView;
-// Side by side: from the questions it opens the visual with the card beside it; in the visual view it turns the card on or off.
-$("split-toggle").onclick = () => { if (activeView() === "visualize") local.split = !isSplit(); else { local.view = "visualize"; local.split = true; } commit(); };
+// Side by side turns the setting on or off, in either view; it never switches views (V and the switch do that).
+$("split-toggle").onclick = () => { local.split = !splitOn(); commit(); };
 wideMQ.addEventListener("change", () => render());
 $("hdr-more").onclick = () => { const h = document.querySelector("header"); const open = h.classList.toggle("open"); $("hdr-more").setAttribute("aria-expanded", String(open)); $("hdr-more").textContent = open ? "✕" : "⋯"; };
 $("terms-toggle").onclick = () => { $("levels").classList.remove("show"); $("terms").classList.toggle("show"); };
@@ -1274,7 +1288,8 @@ addEventListener("message", (e) => {
     // "3 / 8": where this item sits among its board's stills and clips, so the ends are visible
     const at = Number(d.at), of = Number(d.of);
     $("zoom-pos").textContent = Number.isInteger(at) && Number.isInteger(of) && of > 1 && at >= 1 && at <= of ? `${at} / ${of}` : "";
-    $("zoom-hint").textContent = [of > 1 && "← → previous / next", !video && "Tap image to zoom"].filter(Boolean).join(" · ");
+    $("zoom-hint").innerHTML = [of > 1 && `<span class="keys"><kbd>←</kbd><kbd>→</kbd> previous / next</span>`,
+      !$("zoom-strip").hidden && `<span class="keys"><kbd>space</kbd> play / pause</span>`, !video && "<span>Tap image to zoom</span>"].filter(Boolean).join("");
     // an arrow-key step replaces the image in place, keeping where focus returns on close
     if ($("zoom").hidden) zoomReturn = document.activeElement;
     $("zoom").classList.remove("fill"); $("zoom").hidden = false; $("zoom-close").focus();
