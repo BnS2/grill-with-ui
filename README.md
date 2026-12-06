@@ -147,11 +147,13 @@ guarantee that an agent is listening.
 
 ## Files
 
-Session state lives outside your repo, so there is nothing to gitignore:
+Session state lives outside your repo, so there is nothing to gitignore. Session folders are
+owner-only (0700), and `server.json` and `serve.log` 0600:
 
 ```
 ~/.grill-with-ui/
   ui.json        global UI prefs shared by every grill (theme)
+  ts-mappings.json  ports `serve --tailscale` published, with the owning pid (0600)
   sessions/<project-key>/<YYYYMMDD-HHMMSS>/
     state.json     written only by the agent, through `patch` (questions, recommendations, threads, status)
     events.jsonl   appended only by the page, one line per Send
@@ -164,7 +166,9 @@ Session state lives outside your repo, so there is nothing to gitignore:
 `<project-key>` is the git common root of the project with slashes turned into dashes, so
 every worktree of a repo sees the same sessions; outside git it is the working directory.
 
-In this repo: `server.mjs` (the server and CLI), `page.html` (the page), `SKILL.md` (the
+In this repo: `server.mjs` (the server and CLI), `tailnet.mjs` (the Tailscale phone-page
+kit: publishing, the request gate, token cookie; the reference copy other skills copy, checked
+by the shared `test/tailnet-cases.json`), `page.html` (the page), `SKILL.md` (the
 prompt the agent follows), `test/`, and `design/` + `docs/design.md` (how it was designed).
 `design/record-demo.mjs` re-records the GIF above by driving the real page; it needs
 Playwright and `ffmpeg`.
@@ -173,7 +177,7 @@ Playwright and `ffmpeg`.
 
 ```
 node server.mjs new      --topic T [--doc P]                  create a session, print its folder
-node server.mjs serve    --session DIR [--port N] [--host ADDR | --lan] [--open | --open-command P] [--detach]
+node server.mjs serve    --session DIR [--port N] [--host ADDR | --lan | --tailscale] [--open | --open-command P] [--detach]
                                                           serve the page; print one line per Send
                                                           (--detach: in the background, output in serve.log)
 node server.mjs sessions [--all]                               list this project's sessions
@@ -192,6 +196,28 @@ non-loopback address needs it, including `/`, `/state`, `/visual`, `/events`, an
 while loopback requests work exactly as before. Treat the LAN URL like a password: anyone
 with it can read the session and send to the agent, so share it only with the answering
 machine. The token is fresh on every serve.
+
+`--tailscale` reaches the grill from your own devices on your tailnet instead. The server
+stays on 127.0.0.1; it reads your login and MagicDNS name from `tailscale status --json` and
+runs `tailscale serve --bg --https=<port> http://127.0.0.1:<port>`, so `url --all`, the ready
+line and `server.json` carry `phoneUrl` (`https://<machine>.ts.net:<port>/?t=<token>`). A request
+that came through `tailscale serve` (recognised by the headers it adds, whatever Host it names)
+must name that ts.net host, carry your `Tailscale-User-Login`, and present the token (`?t=`, or
+the per-port HttpOnly cookie the phone URL sets); writes must carry Origin
+`https://<machine>.ts.net:<port>` exactly (a write with no Origin is refused). Tagged and
+shared nodes are refused. The token, and with it the cookie, expires 12 hours after the server
+started; the phone then gets a short "link has expired" page (API paths answer JSON 403), and
+a fresh serve prints a fresh link. Once loaded, the page drops `?t=` from the address bar. Every
+response carries `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`.
+Stopping the server (exit, SIGINT, SIGTERM, SIGHUP) runs `tailscale serve --https=<port> off`.
+Only SIGKILL leaves the mapping: every serve refuses proxied requests unless it published the
+port itself, and the next `serve --tailscale` removes it (it records each published port with
+its pid in `~/.grill-with-ui/ts-mappings.json`, and turns off only a dead pid's mapping that
+still points to `127.0.0.1:<that port>`). To remove one by hand: `tailscale serve --https=<port> off`.
+A port already published to something else, or one with Funnel on (public internet), fails
+with a clear error. If Tailscale is missing,
+down or logged out, the server serves locally and records `"tailscale": "unavailable — <why>"`.
+`--tailscale` does not combine with `--lan` or `--host`.
 
 `--open` opens the live page in a browser once the server is listening. The skill passes it
 when it starts a grill, not on resume (your open tab reconnects) and not with `--lan` (you
@@ -237,14 +263,33 @@ The visual may post four messages to the page, and the page accepts them only fr
 visual frame: `{type: "grill-feedback", text}` stages a visual feedback note,
 `{type: "grill-unstage", text}` removes one staged note, `{type: "grill-attach", id, data}`
 uploads a `data:image/…` URL and answers `{type: "grill-attached", id, ref}` (or `error`),
-and `{type: "grill-zoom", src, label}`
-shows a `data:image/png|jpeg|webp` image full screen. A note is never sent until the user
+and `{type: "grill-zoom", src, label, kind, at, of, time}`
+shows a `data:image/png|jpeg|webp` image full screen, or a `data:video/mp4|webm` clip when `kind` is
+`"video"` (with 0.1×, 0.25×, 0.5× and 1× speed buttons; the choice carries to the next clip); optional
+`at` and `of` show its place in its group (such as `3 / 8`), and `time` starts a clip
+at that many seconds. A clip may also carry `actions`, a list sorted by `t` of
+`{t, kind, label, x, y, x2, y2, thumb, estimated}`: `t` is seconds from the clip's start, `kind` is `click`, `drag`, `key`,
+`type`, `scroll`, `other` or `change` (a point where the screen changed, shown as "Screen changed" when it has
+no label; unknown kinds count as `other`), `label` is up to 200 characters shown as text, `x`, `y` (and a drag's
+end `x2`, `y2`) are fractions 0 to 1 of the video picture, and `thumb` is an optional small frame, a
+`data:image/jpeg|png|webp;base64,…` URL of at most 60,000 characters (about 160 px wide; anything else is dropped).
+`estimated: true` marks an entry whose time was placed by hand on a detected change rather than logged; only
+the literal `true` counts. Its row shows `≈` before the time with the tooltip "Estimated: placed by hand on a
+detected change", and its tick is drawn hollow and dashed instead of solid.
+With actions, the view adds a list of moments beside the clip, one row per entry with its thumbnail, time and
+label (cut at three lines, the full text in a tooltip); the current row is highlighted and kept in view, and a
+click plays from just before one at the chosen speed. The clip then has one control bar right under the picture, in place
+of the browser's own controls: play / pause (also a click on the clip, or Space anywhere in the view, even with Close or a
+bar button focused), the time, and a track with a tick per
+action that seeks on click or drag (a tick plays from its moment).
+The view also draws a ring or drag arrow with its label over the picture around each moment, and has a Heatmap button that shows
+every action's place at once and stays on across clips. Up to 500 actions are read; bad entries are dropped. A note is never sent until the user
 presses Send, and feedback is refused once the grill is finished. Back the other way, the page posts `{type: "grill-show", label}` when a question's **Look at**
 button opens the visual, so a visual can scroll to and highlight the figure with that label, and the page
 posts `{type: "grill-staged", notes, locked}` to the frame when it loads and whenever the staged
 notes or the finished state change. While an image is full screen, the left and right arrow keys
 post `{type: "grill-zoom-step", dir}` (`-1` or `1`), and a visual that knows its images answers
-with `grill-zoom` for the previous or next one. A visual made of exported design boards uses these for a
+with `grill-zoom` for the previous or next one in the same group, or nothing at either end. A visual made of exported design boards uses these for a
 comment box under each board with Undo, and a full-screen view on tap.
 
 `GRILL_HOME` overrides `~/.grill-with-ui`.

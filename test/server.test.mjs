@@ -251,7 +251,7 @@ test("serve: every route answers only requests addressed to this server's own lo
     for (const r of routes) {
       const res = await raw(s.ready.url, { ...r, host });
       assert.equal(res.status, 403, `${r.method} ${r.path} with Host ${JSON.stringify(host)} must be refused`);
-      assert.deepEqual(JSON.parse(res.body), { error: "unrecognized Host header" });
+      assert.deepEqual(JSON.parse(res.body), { error: "unrecognized Host" });
       assert.doesNotMatch(res.body, /private plan|Fonts/);
     }
   }
@@ -1294,4 +1294,247 @@ test("patch: figures names the visual's figures a question is about; it must be 
   assert.deepEqual(stateOf(session).questions[0].figures, ["Q1 · Move to menu"]);
   rejected(session, { questions: [{ id: "q1", figures: "Q1 · Move to menu" }] }, /figures must be an array of figure labels/);
   rejected(session, { questions: [{ id: "q1", figures: [42] }] }, /figures must be an array of figure labels/);
+});
+
+// ---- serve --tailscale, against a stub CLI (GRILL_TAILSCALE) so the real tailscale is never called ----
+const TS_DNS = "mac.tail1234.ts.net";
+const TS_OWNER = "owner@github";
+function fakeTailscale({ status = "running", serve = {} } = {}) {
+  const dir = tmp("grill-ts-");
+  const st = { BackendState: "Running", Self: { UserID: 7, DNSName: TS_DNS + "." }, User: { 7: { LoginName: TS_OWNER } } };
+  if (status === "running") writeFileSync(join(dir, "status.json"), JSON.stringify(st));
+  if (status === "stopped") writeFileSync(join(dir, "status.json"), JSON.stringify({ ...st, BackendState: "Stopped" }));
+  writeFileSync(join(dir, "serve.json"), JSON.stringify(serve));
+  const bin = join(dir, "tailscale");
+  writeFileSync(bin, `#!${process.execPath}
+const fs = require("fs"), p = require("path"), dir = ${JSON.stringify(dir)}, a = process.argv.slice(2);
+fs.appendFileSync(p.join(dir, "calls.log"), JSON.stringify(a) + "\\n");
+const cfg = JSON.parse(fs.readFileSync(p.join(dir, "serve.json"), "utf8"));
+if (a[0] === "status") {
+  if (!fs.existsSync(p.join(dir, "status.json"))) { process.stderr.write("failed to connect to local Tailscale daemon\\n"); process.exit(1); }
+  process.stdout.write(fs.readFileSync(p.join(dir, "status.json")));
+} else if (a[0] === "serve" && a[1] === "status") process.stdout.write(JSON.stringify(cfg));
+else if (a[0] === "serve") {
+  const port = a.find((x) => x.startsWith("--https=")).slice(8);
+  if (a.at(-1) === "off") { delete (cfg.TCP || {})[port]; delete (cfg.Web || {})[${JSON.stringify(TS_DNS)} + ":" + port]; }
+  else { cfg.TCP = { ...cfg.TCP, [port]: { HTTPS: true } }; cfg.Web = { ...cfg.Web, [${JSON.stringify(TS_DNS)} + ":" + port]: { Handlers: { "/": { Proxy: a.at(-1) } } } }; }
+  fs.writeFileSync(p.join(dir, "serve.json"), JSON.stringify(cfg));
+}
+`);
+  chmodSync(bin, 0o755);
+  return { bin, calls: () => readFileSync(join(dir, "calls.log"), "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)), serve: () => JSON.parse(readFileSync(join(dir, "serve.json"), "utf8")) };
+}
+async function startTs(session, ts, extra = [], extraEnv = {}) {
+  const child = spawn(process.execPath, [SERVER, "serve", "--session", session, "--tailscale", ...extra], { env: { ...env, GRILL_TAILSCALE: ts.bin, ...extraEnv }, stdio: ["ignore", "pipe", "pipe"] });
+  let err = ""; child.stderr.setEncoding("utf8"); child.stderr.on("data", (d) => { err += d; });
+  const out = lineReader(child.stdout);
+  const ready = JSON.parse(await out.nth(1));
+  const stop = (sig = "SIGTERM") => new Promise((res) => { if (child.exitCode !== null) return res(); child.on("exit", res); child.kill(sig); });
+  return { child, ready, out, stop, stderr: () => err };
+}
+
+test("serve --tailscale: stays on loopback, publishes the port, phoneUrl in ready, server.json and url --all; the mapping goes on SIGTERM and SIGINT", async (t) => {
+  if (process.platform === "win32") { t.skip("the stub CLI is a shebang script"); return; }
+  for (const sig of ["SIGTERM", "SIGINT"]) {
+    const ts = fakeTailscale();
+    const { session } = newSession(tmp("grill-ts-s-"));
+    const s = await startTs(session, ts); t.after(() => s.stop());
+    const port = Number(new URL(s.ready.url).port);
+    assert.match(s.ready.url, /^http:\/\/127\.0\.0\.1:\d+\/$/);
+    assert.match(s.ready.phoneUrl, new RegExp(`^https://${TS_DNS.replace(/\./g, "\\.")}:${port}/\\?t=[0-9a-f]{32}$`));
+    assert.ok(!("lanUrl" in s.ready) && !("tailscale" in s.ready));
+    const info = JSON.parse(readFileSync(join(session, "server.json"), "utf8"));
+    assert.equal(info.phoneUrl, s.ready.phoneUrl);
+    assert.equal(info.host, "127.0.0.1");
+    assert.deepEqual(run(["url", "--session", session, "--all"]).split("\n"), [s.ready.url, s.ready.phoneUrl]);
+    assert.equal(run(["url", "--session", session]), s.ready.url, "plain url stays one line");
+    assert.deepEqual(ts.serve().Web[`${TS_DNS}:${port}`], { Handlers: { "/": { Proxy: `http://127.0.0.1:${port}` } } });
+    assert.ok(ts.calls().some((a) => a.join(" ") === `serve --bg --https=${port} http://127.0.0.1:${port}`));
+    assert.equal(s.stderr(), "", "nothing on stderr, and so no token in any log");
+    await s.stop(sig);
+    assert.deepEqual(ts.calls().at(-1), ["serve", `--https=${port}`, "off"], `${sig} removes the mapping`);
+    assert.ok(!ts.serve().TCP[port] && !ts.serve().Web[`${TS_DNS}:${port}`]);
+  }
+});
+
+test("serve --tailscale: the tailnet gate — owner login, token (query or cookie), exact https Origin; loopback unchanged; forged Host is still proxied", async (t) => {
+  if (process.platform === "win32") { t.skip("the stub CLI is a shebang script"); return; }
+  const ts = fakeTailscale();
+  const { session } = newSession(tmp("grill-ts-g-"));
+  const s = await startTs(session, ts); t.after(() => s.stop());
+  const port = Number(new URL(s.ready.url).port);
+  const tsHost = `${TS_DNS}:${port}`;
+  const token = new URL(s.ready.phoneUrl).searchParams.get("t");
+  // What `tailscale serve` adds to every request it forwards.
+  const proxied = (login = TS_OWNER) => ({ "tailscale-headers-info": "https://tailscale.com/s/serve-headers", "x-forwarded-for": "100.64.0.2", "x-forwarded-proto": "https", "x-forwarded-host": tsHost, ...(login ? { "tailscale-user-login": login } : {}) });
+  const get = (p, host, headers) => raw(s.ready.url, { path: p, host, headers });
+  const sendBody = JSON.stringify({ actions: [{ q: "q1", type: "defer" }] });
+  const postTs = (p, headers) => raw(s.ready.url, { method: "POST", path: p, host: tsHost, body: sendBody, headers: { "content-type": "application/json", ...proxied(), ...headers } });
+  const err = async (r) => [r.status, JSON.parse(r.body).error];
+
+  assert.equal((await get(`/state?t=${token}`, tsHost, proxied())).status, 200, "owner + token");
+  assert.deepEqual(await err(await get(`/state?t=${token}`, tsHost, proxied(null))), [403, "not the owner's Tailscale login"], "no login header (tagged node)");
+  assert.deepEqual(await err(await get(`/state?t=${token}`, tsHost, proxied("someone@else"))), [403, "not the owner's Tailscale login"], "another login (shared node)");
+  assert.deepEqual(await err(await get("/state", tsHost, proxied())), [403, "missing token"], "no token");
+  assert.deepEqual(await err(await get("/state?t=" + "0".repeat(32), tsHost, proxied())), [403, "invalid token"], "wrong token");
+  assert.deepEqual(await err(await get(`/state?t=${token}`, tsHost, {})), [403, "not the owner's Tailscale login"], "the ts.net Host is gated even without proxy headers");
+  // A tailnet peer can send any Host through the proxy; the proxy headers still give it away.
+  assert.deepEqual(await err(await get(`/state?t=${token}`, `127.0.0.1:${port}`, proxied())), [403, "unrecognized Host"], "forged loopback Host through the proxy");
+
+  // The phone URL sets a per-port cookie; the cookie alone then works.
+  const page = await get(`/?t=${token}`, tsHost, proxied());
+  assert.equal(page.status, 200);
+  const cookie = page.headers["set-cookie"][0];
+  const maxAge = Number(cookie.match(new RegExp(`^grill_t_${port}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=(\\d+)$`))[1]);
+  assert.ok(maxAge > 12 * 3600 - 60 && maxAge <= 12 * 3600, "the cookie lives as long as the token has left");
+  assert.equal(page.headers["referrer-policy"], "no-referrer");
+  assert.equal(page.headers["x-content-type-options"], "nosniff");
+  assert.equal((await get("/state", tsHost, { ...proxied(), cookie: `other=1; grill_t_${port}=${token}` })).status, 200, "cookie token");
+  assert.equal((await get("/state", tsHost, { ...proxied(), cookie: `grill_t_${port + 1}=${token}` })).status, 403, "another port's cookie name does not count");
+
+  // Origin on writes must be exactly https://<ts host>.
+  assert.equal((await postTs(`/send?t=${token}`, { origin: `https://${tsHost}` })).status, 200);
+  for (const origin of [`http://${tsHost}`, `https://${TS_DNS}`, `https://${tsHost}.evil.example`, "null", `http://127.0.0.1:${port}`, undefined]) {
+    assert.deepEqual(await err(await postTs(`/send?t=${token}`, origin === undefined ? {} : { origin })), [403, "cross-origin request"], `Origin ${origin}`);
+  }
+  assert.equal((await postTs("/send", { origin: `https://${tsHost}`, cookie: `grill_t_${port}=${token}` })).status, 200, "a cookie-only write with the right Origin");
+  assert.equal(readFileSync(join(session, "events.jsonl"), "utf8").trim().split("\n").length, 2, "only the two accepted sends landed");
+
+  // Loopback keeps today's behaviour: no token, http origin.
+  assert.equal((await fetch(s.ready.url + "state")).status, 200);
+  assert.equal((await raw(s.ready.url, { method: "POST", path: "/send", host: `127.0.0.1:${port}`, body: sendBody, headers: { "content-type": "application/json", origin: `http://127.0.0.1:${port}` } })).status, 200);
+  assert.equal((await get("/state", `attacker.example:${port}`, {})).status, 403, "rebinding guard intact");
+});
+
+test("serve --tailscale: tailscale down or missing keeps serving locally with a one-line reason; a foreign mapping on the port fails clearly; --lan is rejected", async (t) => {
+  if (process.platform === "win32") { t.skip("the stub CLI is a shebang script"); return; }
+  for (const [ts, why] of [[fakeTailscale({ status: "none" }), /^unavailable — failed to connect to local Tailscale daemon$/], [fakeTailscale({ status: "stopped" }), /^unavailable — tailscale is Stopped$/], [{ bin: join(tmp("grill-ts-none-"), "tailscale") }, /^unavailable — the tailscale CLI was not found$/]]) {
+    const { session } = newSession(tmp("grill-ts-f-"));
+    const s = await startTs(session, ts); t.after(() => s.stop());
+    assert.ok(!("phoneUrl" in s.ready));
+    assert.match(s.ready.tailscale, why);
+    assert.equal(JSON.parse(readFileSync(join(session, "server.json"), "utf8")).tailscale, s.ready.tailscale);
+    assert.equal(s.stderr(), `grill: tailscale: ${s.ready.tailscale}; serving on ${s.ready.url} only\n`);
+    assert.equal((await fetch(s.ready.url + "state")).status, 200, "still serves locally");
+    const port = Number(new URL(s.ready.url).port);
+    assert.equal((await raw(s.ready.url, { path: "/state", host: `${TS_DNS}:${port}`, headers: { "x-forwarded-for": "100.64.0.2", "tailscale-user-login": TS_OWNER } })).status, 403, "nothing proxied is served");
+  }
+
+  const port = await new Promise((res) => { const srv = createServer(); srv.listen(0, "127.0.0.1", () => { const p = srv.address().port; srv.close(() => res(p)); }); });
+  const ts = fakeTailscale({ serve: { TCP: { [port]: { HTTPS: true } }, Web: { [`${TS_DNS}:${port}`]: { Handlers: { "/": { Proxy: "http://127.0.0.1:9999" } } } } } });
+  const { session } = newSession(tmp("grill-ts-c-"));
+  const r = spawnSync(process.execPath, [SERVER, "serve", "--session", session, "--tailscale", "--port", String(port)], { env: { ...env, GRILL_TAILSCALE: ts.bin }, encoding: "utf8", timeout: 10000 });
+  assert.equal(r.status, 1);
+  assert.equal(r.stderr, `grill: --tailscale: port ${port} is already published by tailscale serve (to http://127.0.0.1:9999); pass another --port, or remove that mapping with: tailscale serve --https=${port} off\n`);
+  assert.equal(ts.serve().Web[`${TS_DNS}:${port}`].Handlers["/"].Proxy, "http://127.0.0.1:9999", "the other mapping is untouched");
+  assert.ok(!ts.calls().some((a) => a.includes("off") || a.includes("--bg")));
+
+  for (const flags of [["--lan"], ["--host", "0.0.0.0"]]) {
+    const x = spawnSync(process.execPath, [SERVER, "serve", "--session", session, "--tailscale", ...flags], { env, encoding: "utf8" });
+    assert.equal(x.status, 2);
+    assert.equal(x.stderr, "grill: --tailscale listens on 127.0.0.1 only; drop --lan/--host\n");
+  }
+});
+
+test("serve: without --tailscale a proxied request is refused, so a stale tailscale mapping on a reused port opens nothing", async (t) => {
+  const { session } = newSession(tmp("grill-ts-stale-"));
+  const s = await startServe(session); t.after(s.stop);
+  const port = Number(new URL(s.ready.url).port);
+  const r = await raw(s.ready.url, { path: "/state", host: `127.0.0.1:${port}`, headers: { "x-forwarded-for": "100.64.0.2", "tailscale-headers-info": "x" } });
+  assert.equal(r.status, 403);
+  assert.equal((await fetch(s.ready.url + "state")).status, 200);
+});
+
+test("serve --tailscale: a token failure on the page gets the logged-out page, APIs keep JSON; the token expires with server uptime", async (t) => {
+  if (process.platform === "win32") { t.skip("the stub CLI is a shebang script"); return; }
+  const ts = fakeTailscale();
+  const { session } = newSession(tmp("grill-ts-x-"));
+  const s = await startTs(session, ts, [], { GRILL_TOKEN_TTL_MS: "1500" }); t.after(() => s.stop());
+  const port = Number(new URL(s.ready.url).port);
+  const tsHost = `${TS_DNS}:${port}`;
+  const token = new URL(s.ready.phoneUrl).searchParams.get("t");
+  const proxied = { "tailscale-headers-info": "x", "x-forwarded-for": "100.64.0.2", "tailscale-user-login": TS_OWNER };
+  const html = { ...proxied, accept: "text/html,application/xhtml+xml" };
+  const get = (p, headers) => raw(s.ready.url, { path: p, host: tsHost, headers });
+
+  const ok = await get(`/?t=${token}`, html);
+  assert.equal(ok.status, 200);
+  assert.match(ok.headers["set-cookie"][0], /; Max-Age=[01]$/, "Max-Age is the remaining lifetime (0 once a slow start has used 500 ms of it)");
+  for (const p of ["/?t=" + "0".repeat(32), "/"]) {
+    const r = await get(p, html);
+    assert.equal(r.status, 403);
+    assert.match(r.headers["content-type"], /^text\/html/);
+    assert.match(r.body, /This review link has expired or is invalid\. Ask the agent for a fresh link\./);
+    assert.doesNotMatch(r.body, /owner@github/);
+  }
+  assert.deepEqual(JSON.parse((await get("/state", html)).body), { error: "missing token" }, "API paths keep JSON");
+  assert.deepEqual(JSON.parse((await get("/?t=nope", proxied)).body), { error: "invalid token" }, "a non-HTML request to / keeps JSON");
+  assert.deepEqual(JSON.parse((await get(`/?t=${token}`, { ...proxied, "tailscale-user-login": "x@y" })).body), { error: "not the owner's Tailscale login" }, "only token failures get the page");
+
+  await sleep(1600);
+  assert.deepEqual(JSON.parse((await get(`/state?t=${token}`, proxied)).body), { error: "expired token" });
+  assert.equal((await get(`/?t=${token}`, html)).status, 403);
+  assert.equal((await get("/", { ...html, cookie: `grill_t_${port}=${token}` })).status, 403, "the cookie expires with it");
+  assert.equal((await fetch(s.ready.url + "state")).status, 200, "loopback has no token to expire");
+});
+
+test("serve: every response carries no-referrer and nosniff; the https page drops ?t= from the address bar", async (t) => {
+  const { session } = newSession(tmp("grill-hdr-"));
+  const s = await startServe(session); t.after(s.stop);
+  for (const p of ["", "state", "nope"]) {
+    const r = await fetch(s.ready.url + p);
+    assert.equal(r.headers.get("referrer-policy"), "no-referrer", p);
+    assert.equal(r.headers.get("x-content-type-options"), "nosniff", p);
+  }
+  const page = readFileSync(join(here, "..", "page.html"), "utf8");
+  assert.match(page, /if \(LAN_TOKEN && location\.protocol === "https:"\) history\.replaceState\(/);
+});
+
+test("serve --tailscale: refuses to start when Funnel is on for the port, and leaves the mapping alone", async (t) => {
+  if (process.platform === "win32") { t.skip("the stub CLI is a shebang script"); return; }
+  const port = await new Promise((res) => { const srv = createServer(); srv.listen(0, "127.0.0.1", () => { const p = srv.address().port; srv.close(() => res(p)); }); });
+  const ts = fakeTailscale({ serve: { TCP: { [port]: { HTTPS: true } }, Web: { [`${TS_DNS}:${port}`]: { Handlers: { "/": { Proxy: `http://127.0.0.1:${port}` } } } }, AllowFunnel: { [`${TS_DNS}:${port}`]: true } } });
+  const { session } = newSession(tmp("grill-ts-fun-"));
+  const r = spawnSync(process.execPath, [SERVER, "serve", "--session", session, "--tailscale", "--port", String(port)], { env: { ...env, GRILL_TAILSCALE: ts.bin }, encoding: "utf8", timeout: 10000 });
+  assert.equal(r.status, 1);
+  assert.equal(r.stderr, `grill: --tailscale: Funnel is on for ${TS_DNS}:${port}, which would put the page on the public internet; turn it off with: tailscale funnel --https=${port} off\n`);
+  assert.ok(!ts.calls().some((a) => a.includes("--bg") || a.includes("off")), "nothing published, nothing removed");
+});
+
+test("serve --tailscale: a SIGKILLed server's mapping is recorded with its pid and removed by the next serve --tailscale", async (t) => {
+  if (process.platform === "win32") { t.skip("the stub CLI is a shebang script"); return; }
+  const ts = fakeTailscale();
+  const registry = join(home, "ts-mappings.json");
+  const a = await startTs(newSession(tmp("grill-ts-k1-")).session, ts);
+  const portA = Number(new URL(a.ready.url).port);
+  const rec = JSON.parse(readFileSync(registry, "utf8")).find((m) => m.port === portA);
+  assert.equal(rec.pid, a.child.pid);
+  assert.equal(statSync(registry).mode & 0o777, 0o600);
+  await a.stop("SIGKILL");
+  assert.ok(ts.serve().Web[`${TS_DNS}:${portA}`], "SIGKILL leaves the mapping");
+
+  const b = await startTs(newSession(tmp("grill-ts-k2-")).session, ts); t.after(() => b.stop());
+  const portB = Number(new URL(b.ready.url).port);
+  assert.ok(!ts.serve().Web[`${TS_DNS}:${portA}`], "the next serve removed it");
+  assert.ok(ts.calls().some((x) => x.join(" ") === `serve --https=${portA} off`));
+  assert.match(b.stderr(), new RegExp(`^grill: tailscale: removed stale mapping for port ${portA} \\(its server was gone\\)\\n$`));
+  assert.deepEqual(JSON.parse(readFileSync(registry, "utf8")).map((m) => m.port), [portB]);
+  await b.stop();
+  assert.deepEqual(JSON.parse(readFileSync(registry, "utf8")), [], "a clean exit forgets its record");
+});
+
+test("files: session folders are 0700, server.json and serve.log 0600; an existing grill session is tightened on serve", async (t) => {
+  if (process.platform === "win32") { t.skip("POSIX modes"); return; }
+  const { session } = newSession(tmp("grill-mode-"));
+  assert.equal(statSync(session).mode & 0o777, 0o700);
+  chmodSync(session, 0o755);
+  const s = await startServe(session); t.after(s.stop);
+  assert.equal(statSync(session).mode & 0o777, 0o700, "serve tightens a session grill created");
+  assert.equal(statSync(join(session, "server.json")).mode & 0o777, 0o600);
+  await s.stop();
+  writeFileSync(join(session, "serve.log"), "old\n"); chmodSync(join(session, "serve.log"), 0o644);
+  const d = JSON.parse(execFileSync(process.execPath, [SERVER, "serve", "--session", session, "--detach"], { env, encoding: "utf8" }).trim());
+  t.after(killSessionServer(session));
+  assert.equal(statSync(d.log).mode & 0o777, 0o600);
+  assert.equal(statSync(join(session, "server.json")).mode & 0o777, 0o600);
 });
