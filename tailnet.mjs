@@ -14,7 +14,7 @@
 //   sweepStale({ run, registry, alive? })    -> ports whose dead owner left a mapping (removed)
 //   isProxied(headers)               -> true when the request came through `tailscale serve`
 //   gate(req, cfg)                   -> null (allow) | one of REASONS (deny)
-//   reasonClass(reason), isTokenReason(reason), tokenLeft(cfg, now)
+//   reasonClass(reason), isTokenReason(reason), tokenLeft(cfg, now), decodeHeader(value)
 //   newToken(), cookieName(prefix, port), readCookie(header, name), tokenCookie(name, token, cfg, now)
 //   SECURITY_HEADERS, loggedOutPage(message?)
 import crypto from "node:crypto";

@@ -35,12 +35,9 @@ test("reasons: short, owner-free, and only the token ones count as token failure
   assert.equal(tailnet.reasonClass("something else"), null);
 });
 
-test("gate: a Q-encoded (RFC 2047) non-ASCII login matches its owner", () => {
+test("decodeHeader: RFC 2047 Q-encoded words, split or not; plain values unchanged (gate's cases are in the table)", () => {
   assert.equal(tailnet.decodeHeader("=?utf-8?q?j=C3=B6_s?= =?UTF-8?Q?=C3=A9@example.com?="), "jö sé@example.com");
   assert.equal(tailnet.decodeHeader("owner@example.com"), "owner@example.com");
-  const cfg = { port: 1, publicHost: "mac.ts.net:1", owner: "jösé@example.com", token: "t", tokenIssued: 0, ttl: 10 };
-  assert.equal(tailnet.gate({ host: "mac.ts.net:1", login: "=?utf-8?q?j=C3=B6s=C3=A9@example.com?=", token: "t", proxied: true, now: 1 }, cfg), null);
-  assert.equal(tailnet.gate({ host: "mac.ts.net:1", login: "=?utf-8?q?jos=C3=A9@example.com?=", token: "t", proxied: true, now: 1 }, cfg), tailnet.REASONS.owner);
 });
 
 test("isProxied: any one of the five proxy headers, never Host, Origin or cookie", () => {
