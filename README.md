@@ -104,8 +104,35 @@ natural question-id order, and the default open-question selection follows that 
 **Visualize** in the header asks the agent for one picture of the design so far: an
 interactive HTML prototype when the topic is a UI, an architecture or flow diagram
 otherwise. When the topic is a change to an existing app, the prototype is drawn inside the
-real page it changes, with the app's own look. It appears in place of the question list and
-card, with its own feedback thread on the right. Undecided parts are drawn from the
+real page it changes, with the app's own look. It appears in place of the question list,
+with its own feedback thread on the right. On a screen at least 1100 px wide the visual view is
+**Side by side** by default: the visual on the left, the current question's card and the right
+panel on the right, whose buttons switch it between the visual's feedback and the question's
+discussion. **Side by side** in the header is a setting, not a view: it shows pressed while the
+setting is on, in either view, and pressing it turns the card beside the visual off or on
+without switching views. Narrower screens show the visual alone and hide the button. Once a
+visual exists, the header button (on a phone, a button in the sticky footer, in reach at any
+scroll position) names the view it switches to, **Visual · v2** or **Questions**, and the **V**
+key does the same (not while typing in a box, with a modifier held, or while an image or clip is
+full screen). Keyboard shortcuts show as keycaps on the control they press; touch screens and
+phone-width windows hide them:
+
+| Key | Does |
+| --- | --- |
+| **V** | switch between the questions and the visual |
+| **S** | turn **Side by side** on or off (the setting only; screens 1100 px and wider) |
+| **F** / **D** | side by side, show the visual's feedback / the question's discussion in the right panel |
+| **T** | open or close **Terms** |
+| **L** | open or close **Levels** (once a question has a level) |
+| **M** | change the theme (system, light, dark) |
+| **⌘↩** | send (in a compose box, the first press stages its draft) |
+| **esc**, **← →**, **space** | close, step through, and play or pause in the full-screen view |
+
+The one-letter keys do nothing while you type in a box, with a modifier held, on key repeat, or
+while an image or clip is full screen. While focus is inside the visual, all seven reach the page
+when the visual forwards them as a `grill-key` message (described below).
+Each view comes back where you left it; **Look at** and a
+visual's way back to a question go straight to their target. Undecided parts are drawn from the
 recommendations and marked "assumed"; feedback you add there ships with your next Send and
 redraws it; a note that contradicts an answered question reopens that question rather than
 silently changing your answer. Ordinary answers and question discussions do not regenerate
@@ -259,8 +286,12 @@ phone it opens the photo picker). The page scales large images to 2000 px, uploa
 `[image: attachments/<name>]` into the text. The file is kept in the session's `attachments/`
 folder, where the agent opens it, and the page shows the marker as a picture.
 
-The visual may post four messages to the page, and the page accepts them only from its own
-visual frame: `{type: "grill-feedback", text}` stages a visual feedback note,
+The visual may post six messages to the page, and the page accepts them only from its own
+visual frame: `{type: "grill-open-question", id}` opens the question with that id (an unknown id is
+ignored) on its card, outlined for a moment, beside the visual when side by side and otherwise in
+the questions view; `{type: "grill-key", key}` runs the page's one-letter shortcut for a key pressed inside the
+visual, whose keys never reach the page (`v`, `s`, `f`, `d`, `t`, `l` or `m`; any other key, or any
+key while an image or clip is full screen, is ignored); `{type: "grill-feedback", text}` stages a visual feedback note,
 `{type: "grill-unstage", text}` removes one staged note, `{type: "grill-attach", id, data}`
 uploads a `data:image/…` URL and answers `{type: "grill-attached", id, ref}` (or `error`),
 and `{type: "grill-zoom", src, label, kind, at, of, time}`
@@ -286,8 +317,9 @@ The view also draws a ring or drag arrow with its label over the picture around 
 every action's place at once and stays on across clips. Up to 500 actions are read; bad entries are dropped. A note is never sent until the user
 presses Send, and feedback is refused once the grill is finished. Back the other way, the page posts `{type: "grill-show", label}` when a question's **Look at**
 button opens the visual, so a visual can scroll to and highlight the figure with that label, and the page
-posts `{type: "grill-staged", notes, locked}` to the frame when it loads and whenever the staged
-notes or the finished state change. While an image is full screen, the left and right arrow keys
+posts `{type: "grill-staged", notes, locked, figures}` to the frame when it loads and whenever the staged
+notes, the finished state or the questions' figures change; `figures` lists `{label, id}`, the
+first question naming each figure label, so a visual can offer a way back to it. While an image is full screen, the left and right arrow keys
 post `{type: "grill-zoom-step", dir}` (`-1` or `1`), and a visual that knows its images answers
 with `grill-zoom` for the previous or next one in the same group, or nothing at either end. A visual made of exported design boards uses these for a
 comment box under each board with Undo, and a full-screen view on tap.
@@ -302,6 +334,7 @@ PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/page.e
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/manual-visual.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/subagent-toggle.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/listener.e2e.mjs
+PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/view-switch.e2e.mjs
 ```
 
 The page check needs Playwright with Chromium; point `PLAYWRIGHT_PKG` at an existing install

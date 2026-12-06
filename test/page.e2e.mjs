@@ -369,11 +369,16 @@ try {
   s.visual = { kind: "prototype", version: 1, at: new Date().toISOString(), note: "v1: first cut", thread: [], stale: false };
   writeState(s);
   await page.waitForFunction(() => document.body.classList.contains("visualize"), null, { timeout: 5000 });
-  check("view flips to the visual by itself; list and card are hidden", await page.locator("nav").isHidden() && await page.locator("main").isHidden() && await page.locator("#visual-frame").isVisible());
+  check("view flips to the visual by itself; on a wide screen the card sits beside it, the list is hidden", await page.locator("nav").isHidden() && await page.locator("body.split").count() === 1 && await page.locator("main .card").isVisible() && await page.locator("#visual-frame").isVisible()
+    && (await page.locator("#visual").boundingBox()).x + (await page.locator("#visual").boundingBox()).width <= (await page.locator("main").boundingBox()).x + 1);
+  await page.locator("#split-toggle").click();
+  check("Side by side off: the visual alone, list and card hidden", await page.locator("#split-toggle").getAttribute("aria-pressed") === "false" && await page.locator("nav").isHidden() && await page.locator("main").isHidden() && await page.locator("#visual-frame").isVisible());
+  await page.locator("#split-toggle").click();
+  check("Side by side on again", await page.locator("#split-toggle").getAttribute("aria-pressed") === "true" && await page.locator("main .card").isVisible());
   check("iframe src carries the version and the sandbox has no same-origin", (await page.locator("#visual-frame").getAttribute("src")).includes("v=1") && (await page.locator("#visual-frame").getAttribute("sandbox")) === "allow-scripts");
   check("strip shows the kind, version and note", (await page.locator("#visual-strip").textContent()).includes("Prototype") && (await page.locator("#visual-strip").textContent()).includes("v1: first cut"));
   check("iframe shows the agent's file", (await page.frameLocator("#visual-frame").locator("#proto-heading").textContent()) === "Prototype v1 heading");
-  check("header button now toggles back to the questions", (await page.locator("#visualize").textContent()) === "Questions");
+  check("header button now toggles back to the questions", (await page.locator("#visualize .lbl").textContent()) === "Questions");
   check("right panel is the visual's feedback thread", (await page.locator("aside .head h3").textContent()).includes("Visual feedback") && await page.locator("#feedback-in").count() === 1);
   await page.locator("#feedback-in").fill("Make the list narrower");
   await page.locator("#stage-feedback").click();
@@ -396,7 +401,7 @@ try {
   s.visual = { kind: "prototype", version: 1, at: v1at, note: "v1: first cut", thread: [{ who: "user", text: "Make the list narrower", at: now }, { who: "agent", text: "Redrawing with a narrower list.", at: now }], stale: false, drawing: { since: new Date().toISOString(), seq: 5 } };
   writeState(s);
   await page.waitForFunction(() => document.querySelectorAll("aside .msg").length === 2 && !document.querySelector("aside .msg.pending"), null, { timeout: 5000 });
-  check("redraw in the background: iframe kept at v1, strip says regenerating, no Regenerate link, header still toggles", (await page.locator("#visual-frame").getAttribute("src")).includes("v=1") && (await page.locator("#visual-strip").textContent()).includes("regenerating…") && await page.locator("#visual-strip .spin").count() === 1 && await page.locator("#regen").count() === 0 && (await page.locator("#visualize").textContent()) === "Questions" && await page.locator("#visualize").isEnabled());
+  check("redraw in the background: iframe kept at v1, strip says regenerating, no Regenerate link, header still toggles", (await page.locator("#visual-frame").getAttribute("src")).includes("v=1") && (await page.locator("#visual-strip").textContent()).includes("regenerating…") && await page.locator("#visual-strip .spin").count() === 1 && await page.locator("#regen").count() === 0 && (await page.locator("#visualize .lbl").textContent()) === "Questions" && await page.locator("#visualize").isEnabled());
   await page.locator("#feedback-in").fill("And bigger type"); await page.locator("#stage-feedback").click();
   check("feedback composer and Send work during the redraw", await page.locator("aside .msg.staged").count() === 1 && await page.locator("#send").isEnabled() && (await page.locator("#send").textContent()) === "Send 1 to Agent");
   await page.locator("aside .msg.staged [data-rmf]").click();
