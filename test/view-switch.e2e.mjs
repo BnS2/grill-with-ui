@@ -338,6 +338,19 @@ try {
   await ph.waitForFunction(() => document.body.classList.contains("visualize"));
   await ph.waitForTimeout(250);
   check("phone: Look at goes to the visual's top, scrolled to its figure", Math.abs((await ph.evaluate(() => scrollY)) - visTop) <= 2 && Math.abs((await frameY(ph)) - 900) <= 2);
+  // a key acts only when its control is on screen: Terms and theme fold away in the phone header until ⋯ opens it
+  const phState = () => ph.evaluate(() => JSON.stringify([document.getElementById("terms").classList.contains("show"), document.getElementById("theme-toggle").dataset.mode]));
+  const phBefore = await phState();
+  await keydown(ph, { key: "t" }); await keydown(ph, { key: "m" });
+  check("phone: T and M do nothing while the header is folded", (await phState()) === phBefore && await ph.locator("#terms-toggle").isHidden());
+  await ph.locator("#hdr-more").click();
+  await keydown(ph, { key: "t" }); const phTerms = await phState(); await keydown(ph, { key: "t" });
+  await keydown(ph, { key: "m" }); const phTheme = await phState(); await keydown(ph, { key: "m" }); await keydown(ph, { key: "m" });
+  check("phone: with ⋯ open, T opens Terms and M changes the theme", JSON.parse(phTerms)[0] && JSON.parse(phTheme)[1] !== JSON.parse(phBefore)[1] && (await phState()) === phBefore, `${phTerms} ${phTheme}`);
+  await ph.locator("#hdr-more").click();
+  const phView = (await body(ph)).visualize; await keydown(ph, { key: "v" });
+  check("phone: V switches views through the footer switch", (await body(ph)).visualize !== phView && await ph.locator("header #visualize").isHidden());
+  await keydown(ph, { key: "v" });
   check("phone: no page errors", perr.length === 0, perr.join(" | "));
   await ctx.close();
 } finally {

@@ -1234,18 +1234,21 @@ document.addEventListener("click", (e) => {
 // Side by side on or off, F and D pick the right panel side by side, T and L open Terms and Levels,
 // M changes the theme. None fires while typing (a text box, a contenteditable), with a modifier held,
 // on key repeat, during IME composition, or while an image or clip is full screen (its own keys,
-// arrows included, belong to that view). A key whose control is hidden does nothing. The visual forwards the same keys pressed
-// inside it as grill-key (it applies the typing, modifier and repeat checks itself); both paths run
-// shortcut(), which ignores any other key. With no modifier held, an uppercase key is Caps Lock.
+// arrows included, belong to that view). A key whose control is not on screen (the hidden
+// attribute, or CSS such as the phone's folded header) does nothing. The visual forwards the same
+// keys pressed inside it as grill-key (it applies the typing, modifier and repeat checks itself);
+// both paths run shortcut(), which ignores any other key. With no modifier held, an uppercase key
+// is Caps Lock.
 const plainKey = (e) => !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat && !e.isComposing && e.keyCode !== 229;
+const shown = (sel) => [...document.querySelectorAll(sel)].some((el) => el.getClientRects().length > 0);
 const KEYS = {
-  v: () => hasVisual() && toggleView(),
-  s: () => !$("split-toggle").hidden && $("split-toggle").onclick(),
-  f: () => isSplit() && setPanel("visual"),
-  d: () => isSplit() && setPanel("question"),
-  t: () => $("terms-toggle").onclick(),
-  l: () => !$("levels-toggle").hidden && $("levels-toggle").onclick(),
-  m: () => $("theme-toggle").onclick(),
+  v: () => hasVisual() && shown("#visualize, #view-switch") && toggleView(),
+  s: () => shown("#split-toggle") && $("split-toggle").onclick(),
+  f: () => isSplit() && shown('.aside-tabs [data-panel="visual"]') && setPanel("visual"),
+  d: () => isSplit() && shown('.aside-tabs [data-panel="question"]') && setPanel("question"),
+  t: () => shown("#terms-toggle") && $("terms-toggle").onclick(),
+  l: () => shown("#levels-toggle") && $("levels-toggle").onclick(),
+  m: () => shown("#theme-toggle") && $("theme-toggle").onclick(),
 };
 const shortcut = (k) => Object.hasOwn(KEYS, k) && $("zoom").hidden && (KEYS[k](), true);
 document.addEventListener("keydown", (e) => {
