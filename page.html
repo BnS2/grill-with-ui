@@ -753,11 +753,13 @@ function settleView() {
 // V (or the header or footer switch) flips between the questions and the visual.
 function toggleView() { if (!hasVisual()) return; local.view = activeView() === "visualize" ? "questions" : "visualize"; commit(); }
 // A visual's "← Question" button: show that question's card (beside the visual when side by side),
-// scrolled to its top and outlined for a moment.
+// scrolled to its top and outlined for a moment. Focus moves to its heading so the keyboard follows
+// (in the questions view the visual is hidden and would otherwise drop it); settleView does the scroll.
 function openQuestion(id) {
   selected = id;
   if (!isSplit()) local.view = "questions";
   jump = "question"; commit();
+  const h = document.querySelector(".card h2"); if (h) h.focus({ preventScroll: true });
   const main = $("main"); main.classList.add("flash");
   clearTimeout(flashTimer); flashTimer = setTimeout(() => main.classList.remove("flash"), 2000);
 }
@@ -1087,7 +1089,7 @@ function renderMain() {
   main.innerHTML = `<article class="card${lk ? " locked" : ""}${picked ? " picked" : ""}">
       <div class="crumb">${crumb.join("")}</div>
       ${pill}
-      <div class="title-row"><h2>${esc(q.title)}</h2>${exploreBtn}</div>
+      <div class="title-row"><h2 tabindex="-1">${esc(q.title)}</h2>${exploreBtn}</div>
       <p class="body">${md(q.body)}</p>
       ${(q.figures || []).length && hasVisual() ? `<div class="figs"><span>Look at:</span>${q.figures.map((f) => `<button type="button" data-fig="${esc(f)}" title="Show this in the visual">${esc(f)} →</button>`).join("")}</div>` : ""}
       ${opts && isMulti(q) ? `<p class="multi-hint">Pick one or more</p>` : ""}
@@ -1231,11 +1233,11 @@ document.addEventListener("click", (e) => {
 // One-letter shortcuts, each pressing the control that shows its keycap: V switches views, S turns
 // Side by side on or off, F and D pick the right panel side by side, T and L open Terms and Levels,
 // M changes the theme. None fires while typing (a text box, a contenteditable), with a modifier held,
-// on key repeat, or while an image or clip is full screen (its own keys, arrows included, belong to
-// that view). A key whose control is hidden does nothing. The visual forwards the same keys pressed
+// on key repeat, during IME composition, or while an image or clip is full screen (its own keys,
+// arrows included, belong to that view). A key whose control is hidden does nothing. The visual forwards the same keys pressed
 // inside it as grill-key (it applies the typing, modifier and repeat checks itself); both paths run
-// shortcut(), which ignores any other key.
-const plainKey = (e) => !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat;
+// shortcut(), which ignores any other key. With no modifier held, an uppercase key is Caps Lock.
+const plainKey = (e) => !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat && !e.isComposing && e.keyCode !== 229;
 const KEYS = {
   v: () => hasVisual() && toggleView(),
   s: () => !$("split-toggle").hidden && $("split-toggle").onclick(),
@@ -1247,8 +1249,9 @@ const KEYS = {
 };
 const shortcut = (k) => Object.hasOwn(KEYS, k) && $("zoom").hidden && (KEYS[k](), true);
 document.addEventListener("keydown", (e) => {
-  if (!Object.hasOwn(KEYS, e.key) || !plainKey(e) || e.defaultPrevented || (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])"))) return;
-  if (shortcut(e.key)) e.preventDefault();
+  const k = (e.key || "").toLowerCase(); // autofill sends a keydown with no key
+  if (!Object.hasOwn(KEYS, k) || !plainKey(e) || e.defaultPrevented || (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])"))) return;
+  if (shortcut(k)) e.preventDefault();
 });
 document.addEventListener("keydown", (e) => {
   if (!((e.metaKey || e.ctrlKey) && e.key === "Enter")) return;

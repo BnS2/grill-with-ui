@@ -42,6 +42,14 @@ addEventListener("keydown", (e) => { if ("vsfdtlm".includes(e.key) && e.key.leng
 
 const results = [];
 const check = (name, ok, extra = "") => { results.push({ name, ok }); if (!ok) console.log("FAIL", name, extra); };
+// one keydown on the focused element, as the browser would send it (keyCode set by hand: the init ignores it)
+const keydown = (page, init) => page.evaluate((init) => {
+  const e = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+  if (init.keyCode) Object.defineProperty(e, "keyCode", { value: init.keyCode });
+  (document.activeElement || document.body).dispatchEvent(e);
+}, init);
+// after a visual's open-question, keyboard focus sits on the opened card's heading
+const headFocused = (page, title) => page.evaluate((title) => { const a = document.activeElement; return a.matches(".card h2") && a.textContent === title; }, title);
 // each key once with each modifier held, dispatched on the focused element as the browser would
 const withModifiers = (page, keys) => page.evaluate((keys) => {
   for (const key of keys) for (const mod of ["shiftKey", "altKey", "ctrlKey", "metaKey"])
@@ -90,6 +98,7 @@ try {
   check("wide: a visual's open-question selects the question and keeps side by side", JSON.stringify(await body(page)) === '{"visualize":true,"split":true}' && (await page.locator(".card h2").textContent()) === "Case Q3");
   check("wide: the opened card is outlined and at its top", await page.locator("main.flash").count() === 1 && (await page.locator("main").evaluate((m) => m.scrollTop)) === 0);
   check("wide: the visual stays where it was", Math.abs((await frameY(page)) - 1700) <= 2);
+  check("wide: side by side, focus moves to the opened question's heading", await headFocused(page, "Case Q3"));
   await shot(page, "wide-open-question-flash.png");
   await page.waitForFunction(() => !document.querySelector("main.flash"), null, { timeout: 4000 });
   check("wide: the outline fades after a moment", true);
@@ -159,6 +168,7 @@ try {
   await page.frameLocator("#visual-frame").locator("#open-1").click();
   await page.waitForFunction(() => !document.body.classList.contains("visualize"));
   check("wide: with the visual alone, open-question goes to the questions on that card", (await page.locator(".item.selected").getAttribute("data-q")) === "q1" && (await page.locator("main").evaluate((m) => m.scrollTop)) === 0);
+  check("wide: in the questions view, focus moves to the opened question's heading", await headFocused(page, "Case Q1"));
   await page.locator("#terms-toggle").focus(); await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
   check("wide: a keyboard-focused button shows a focus ring", await page.evaluate(() => { const b = document.activeElement; return b.tagName === "BUTTON" && b.matches(":focus-visible") && getComputedStyle(b).outlineStyle === "solid"; }));
   // the other one-letter shortcuts: S, F, D, T, L, M, each with its keycap and aria-keyshortcuts
@@ -202,6 +212,13 @@ try {
   await page.locator("#feedback-in").fill(""); await page.locator("main").click({ position: { x: 5, y: 5 } });
   await withModifiers(page, ["s", "f", "d", "t", "l", "m"]);
   check("keys: with a modifier they do nothing", (await snap()) === before);
+  await keydown(page, { key: "S" }); const capsS = JSON.stringify(await body(page)); await keydown(page, { key: "S" });
+  check("keys: Caps Lock S (key S, no Shift) turns Side by side off and on", capsS === '{"visualize":true,"split":false}' && (await snap()) === before, capsS);
+  await keydown(page, { key: "S", shiftKey: true });
+  check("keys: Shift+S does nothing", (await snap()) === before);
+  await keydown(page, { key: "s", isComposing: true }); const composing = await snap();
+  await keydown(page, { key: "s", keyCode: 229 });
+  check("keys: a key during IME composition (isComposing, or keyCode 229) does nothing", composing === before && (await snap()) === before);
   await page.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "s", repeat: true, bubbles: true })));
   check("keys: a repeated key does nothing", (await snap()) === before);
   await page.evaluate(() => { document.getElementById("zoom").hidden = false; });
@@ -313,6 +330,7 @@ try {
   await ph.waitForTimeout(150);
   const mainTop = await ph.evaluate(() => document.getElementById("main").offsetTop - document.querySelector("header").offsetHeight);
   check("phone: open-question shows that card at the top of the screen, outlined", (await ph.locator(".item.selected").getAttribute("data-q")) === "q2" && Math.abs((await ph.evaluate(() => scrollY)) - mainTop) <= 2 && await ph.locator("main.flash").count() === 1);
+  check("phone: focus moves to the opened question's heading", await headFocused(ph, "Case Q2"));
   await shot(ph, "phone-open-question.png");
   await ph.evaluate(() => scrollTo(0, 0));
   await ph.frameLocator("#visual-frame").locator("body").evaluate(() => scrollTo(0, 0));
