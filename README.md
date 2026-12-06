@@ -237,10 +237,11 @@ The visual may post four messages to the page, and the page accepts them only fr
 visual frame: `{type: "grill-feedback", text}` stages a visual feedback note,
 `{type: "grill-unstage", text}` removes one staged note, `{type: "grill-attach", id, data}`
 uploads a `data:image/…` URL and answers `{type: "grill-attached", id, ref}` (or `error`),
-and `{type: "grill-zoom", src, label, kind, at, of}`
+and `{type: "grill-zoom", src, label, kind, at, of, time}`
 shows a `data:image/png|jpeg|webp` image full screen, or a `data:video/mp4|webm` clip when `kind` is
 `"video"` (with 0.25×, 0.5× and 1× speed buttons; the choice carries to the next clip); optional
-`at` and `of` show its place in its group (such as `3 / 8`). A note is never sent until the user
+`at` and `of` show its place in its group (such as `3 / 8`), and `time` starts a clip
+at that many seconds. A note is never sent until the user
 presses Send, and feedback is refused once the grill is finished. Back the other way, the page posts `{type: "grill-show", label}` when a question's **Look at**
 button opens the visual, so a visual can scroll to and highlight the figure with that label, and the page
 posts `{type: "grill-staged", notes, locked}` to the frame when it loads and whenever the staged

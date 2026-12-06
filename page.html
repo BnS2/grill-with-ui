@@ -1090,7 +1090,11 @@ addEventListener("message", (e) => {
     const video = d.kind === "video", label = String(d.label || "").slice(0, 200);
     zoomClear(); $("zoom-img").hidden = video; $("zoom-video").hidden = !video;
     $("zoom-speed").hidden = !video;
-    if (video) { $("zoom-video").src = d.src; $("zoom-video").setAttribute("aria-label", label); setRate(zoomRate); }
+    if (video) {
+      const v = $("zoom-video"), t = Number(d.time); v.src = d.src; v.setAttribute("aria-label", label); setRate(zoomRate);
+      // an enlarged clip carries on from where it was paused on the board
+      if (t > 0 && Number.isFinite(t)) v.addEventListener("loadedmetadata", () => { v.currentTime = Math.min(t, v.duration || t); }, { once: true });
+    }
     else { $("zoom-img").src = d.src; $("zoom-img").alt = label; }
     $("zoom-label").textContent = label;
     // "3 / 8": where this item sits among its board's stills and clips, so the ends are visible
