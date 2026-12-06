@@ -337,6 +337,9 @@
   #zoom:not(.fill) .pane { padding: 16px; }
   #zoom img[hidden], #zoom video[hidden] { display: none; }
   #zoom video { display: block; width: 100%; height: 100%; object-fit: contain; }
+  #zoom-speed { display: inline-flex; gap: 4px; } #zoom-speed[hidden] { display: none; }
+  #zoom .bar #zoom-speed button { padding: 4px 10px; min-height: 30px; font-size: 13px; }
+  #zoom .bar #zoom-speed button[aria-pressed="true"] { background: #fff; color: #000; border-color: #fff; }
   #zoom .bar #zoom-pos { font-variant-numeric: tabular-nums; font-weight: 600; }
   #zoom.fill .pane { align-items: flex-start; } #zoom.fill img { height: auto; cursor: zoom-out; }
 </style>
@@ -369,7 +372,7 @@
 </header>
 <nav id="nav"><div class="empty">Connecting…</div></nav>
 <main id="main"></main>
-<div id="zoom" hidden role="dialog" aria-modal="true" aria-label="Full-screen view"><div class="bar"><b id="zoom-label"></b><span id="zoom-pos"></span><span id="zoom-hint"></span><button type="button" id="zoom-close">Close</button></div><div class="pane"><img id="zoom-img" alt=""><video id="zoom-video" controls playsinline hidden></video></div></div>
+<div id="zoom" hidden role="dialog" aria-modal="true" aria-label="Full-screen view"><div class="bar"><b id="zoom-label"></b><span id="zoom-pos"></span><span id="zoom-hint"></span><span id="zoom-speed" role="group" aria-label="Playback speed" hidden><button type="button" data-rate="0.25">0.25×</button><button type="button" data-rate="0.5">0.5×</button><button type="button" data-rate="1">1×</button></span><button type="button" id="zoom-close">Close</button></div><div class="pane"><img id="zoom-img" alt=""><video id="zoom-video" controls playsinline hidden></video></div></div>
 <section id="visual"><div id="visual-strip"></div><div id="visual-wait" hidden><span class="spin"></span>Drawing the first version…</div><iframe id="visual-frame" title="Visual" sandbox="allow-scripts"></iframe></section>
 <aside id="aside"></aside>
 <footer>
@@ -1086,7 +1089,8 @@ addEventListener("message", (e) => {
   } else if (d.type === "grill-zoom" && typeof d.src === "string" && (d.kind === "video" ? /^data:video\/(mp4|webm);base64,/ : /^data:image\/(png|jpeg|webp);base64,/).test(d.src)) {
     const video = d.kind === "video", label = String(d.label || "").slice(0, 200);
     zoomClear(); $("zoom-img").hidden = video; $("zoom-video").hidden = !video;
-    if (video) { $("zoom-video").src = d.src; $("zoom-video").setAttribute("aria-label", label); }
+    $("zoom-speed").hidden = !video;
+    if (video) { $("zoom-video").src = d.src; $("zoom-video").setAttribute("aria-label", label); setRate(zoomRate); }
     else { $("zoom-img").src = d.src; $("zoom-img").alt = label; }
     $("zoom-label").textContent = label;
     // "3 / 8": where this item sits among its board's stills and clips, so the ends are visible
@@ -1105,14 +1109,22 @@ $("visual-frame").addEventListener("load", () => {
 });
 $("zoom-img").onclick = () => $("zoom").classList.toggle("fill");
 let zoomReturn = null;
+// clip speed: fast moments (a drag, a toast) are easier to follow slowed down; the choice carries to the next clip
+let zoomRate = 1;
+const setRate = (r) => { zoomRate = r; const v = $("zoom-video"); v.defaultPlaybackRate = v.playbackRate = r;
+  for (const b of $("zoom-speed").querySelectorAll("button")) b.setAttribute("aria-pressed", String(Number(b.dataset.rate) === r)); };
+$("zoom-speed").onclick = (e) => { const r = Number(e.target.dataset && e.target.dataset.rate); if (r) setRate(r); };
 // a clip stops playing when the view closes or steps away from it
 const zoomClear = () => { const v = $("zoom-video"); v.pause(); v.removeAttribute("src"); v.load(); $("zoom-img").removeAttribute("src"); };
 $("zoom-close").onclick = () => { $("zoom").hidden = true; zoomClear(); if (zoomReturn && zoomReturn.focus) zoomReturn.focus(); zoomReturn = null; };
 addEventListener("keydown", (e) => {
   if ($("zoom").hidden) return;
   if (e.key === "Escape") $("zoom-close").onclick();
-  // Close is the dialog's only focusable control, so Tab stays on it
-  else if (e.key === "Tab") { e.preventDefault(); $("zoom-close").focus(); }
+  // Tab cycles through the bar's visible buttons (speed, Close) and never leaves the dialog
+  else if (e.key === "Tab") {
+    e.preventDefault(); const bs = [...$("zoom").querySelectorAll(".bar button")].filter((b) => b.offsetParent);
+    const i = bs.indexOf(document.activeElement); bs[(i + (e.shiftKey ? -1 : 1) + bs.length) % bs.length].focus();
+  }
   // the visual knows its own images, so it answers with grill-zoom for the next one (or nothing at either end)
   else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     e.preventDefault(); $("visual-frame").contentWindow.postMessage({ type: "grill-zoom-step", dir: e.key === "ArrowRight" ? 1 : -1 }, "*");
