@@ -365,6 +365,9 @@
   #zoom-strip .track { position: absolute; left: 0; right: 0; top: 11px; height: 6px; border-radius: 3px; background: #3f3f46; }
   #zoom-strip .tick { position: absolute; top: 4px; width: 4px; height: 20px; margin-left: -2px; border-radius: 2px; background: #fbbf24; }
   #zoom-strip .tick.change { top: 10px; width: 2px; height: 8px; margin-left: -1px; background: #a1a1aa; opacity: .6; }
+  /* an estimated entry (placed by hand on a detected change) is drawn hollow and dashed, not solid */
+  #zoom-strip .tick.est { background: none; border: 1px dashed #fbbf24; }
+  #zoom-strip .tick.change.est { width: 4px; margin-left: -2px; background: none; border-color: #d4d4d8; opacity: .9; }
   #zoom-strip .head { position: absolute; top: 0; width: 2px; height: 28px; margin-left: -1px; background: #fff; pointer-events: none; }
   #zoom-track:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
   /* moments: a row per entry, oldest first, each a frame thumbnail (when given), the time and the label */
@@ -376,6 +379,7 @@
   #zoom-acts .th { flex: none; width: 72px; height: auto; max-height: 54px; object-fit: cover; object-position: top; border-radius: 4px; border: 1px solid #3f3f46; background: #18181b; }
   #zoom-acts .tx { flex: 1; min-width: 0; white-space: normal; }
   #zoom-acts .m { display: flex; gap: 8px; align-items: baseline; margin-bottom: 2px; }
+  #zoom-acts .est { color: #a1a1aa; font-size: 12px; margin-right: -6px; }
   #zoom-acts .t { font-variant-numeric: tabular-nums; color: #a1a1aa; font-size: 12px; }
   #zoom-acts .k { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: #fbbf24; font-weight: 600; }
   /* up to three lines, then an ellipsis; a cut label carries its full text as a tooltip */
@@ -1177,6 +1181,8 @@ const cleanActions = (a) => {
     if (!x || typeof x !== "object" || typeof x.t !== "number" || !Number.isFinite(x.t) || x.t < 0) continue;
     const o = { t: x.t, kind: ACTION_KINDS.includes(x.kind) ? x.kind : "other", label: typeof x.label === "string" ? x.label.slice(0, 200) : "" };
     // a thumbnail is an image data URL only (rendered as an <img> src, never markup); anything else is dropped
+    // an estimate: placed by hand on a detected change rather than logged; only a literal true counts
+    if (x.estimated === true) o.estimated = true;
     if (typeof x.thumb === "string" && x.thumb.length <= 60000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x.thumb)) o.thumb = x.thumb;
     if (fr(x.x) !== null && fr(x.y) !== null) { o.x = fr(x.x); o.y = fr(x.y);
       if (fr(x.x2) !== null && fr(x.y2) !== null) { o.x2 = fr(x.x2); o.y2 = fr(x.y2); } }
@@ -1202,11 +1208,12 @@ const zoomActions = (acts) => {
   const el = (tag, cls, txt) => { const e = document.createElement(tag); e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
   for (const a of acts) {
     const change = a.kind === "change", label = a.label || (change ? "Screen changed" : a.kind[0].toUpperCase() + a.kind.slice(1));
-    const tick = el("span", "tick" + (change ? " change" : "")); tick.title = label; tick._act = a; track.insertBefore(tick, track.lastChild);
+    const est = a.estimated === true, estTip = "Estimated: placed by hand on a detected change";
+    const tick = el("span", "tick" + (change ? " change" : "") + (est ? " est" : "")); tick.title = est ? label + " (estimated)" : label; tick._act = a; track.insertBefore(tick, track.lastChild);
     // a moment row: thumbnail, time (and the kind for a labelled action), label; a change is a muted row
-    const b = el("button", change ? "change" : ""); b.type = "button";
+    const b = el("button", change ? "change" : ""); b.type = "button"; if (est) b.title = estTip;
     if (a.thumb) { const im = el("img", "th"); im.alt = ""; im.decoding = "async"; im.src = a.thumb; b.append(im); }
-    const m = el("span", "m"); m.append(el("span", "t", fmtT(a.t))); if (!change && a.label) m.append(el("span", "k", a.kind));
+    const m = el("span", "m"); if (est) { const e = el("span", "est", "≈"); e.title = estTip; m.append(e); } m.append(el("span", "t", fmtT(a.t))); if (!change && a.label) m.append(el("span", "k", a.kind));
     const tx = el("span", "tx"); tx.append(m, el("span", "l", label)); b.append(tx);
     b.onclick = () => zoomSeekAction(a); b._act = a; list.append(b); zoomRows.push(b);
   }
@@ -1295,8 +1302,9 @@ $("zoom-close").onclick = () => { $("zoom").hidden = true; zoomClear(); if (zoom
 addEventListener("keydown", (e) => {
   if ($("zoom").hidden) return;
   if (e.key === "Escape") $("zoom-close").onclick();
-  // Space plays / pauses a clip with the action bar, unless a button or field has focus (Space presses those)
-  else if (e.key === " " && !$("zoom-strip").hidden && !document.activeElement.closest("button, input, textarea, select")) { e.preventDefault(); zoomToggle(); }
+  // Space plays / pauses a clip with the action bar wherever focus is in the view, Close and the bar's buttons
+  // included (preventDefault keeps it from pressing them); only a text field would take it, and the view has none
+  else if (e.key === " " && !$("zoom-strip").hidden && !(document.activeElement && document.activeElement.closest("input, textarea, [contenteditable]"))) { e.preventDefault(); zoomToggle(); }
   // Tab cycles through the visible buttons (speed, Heatmap, Close, then play, the track and action rows) and never leaves the dialog
   else if (e.key === "Tab") {
     e.preventDefault(); const bs = [...$("zoom").querySelectorAll(".bar button, #zoom-play, #zoom-track, #zoom-acts button")].filter((b) => b.offsetParent);

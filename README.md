@@ -242,15 +242,19 @@ shows a `data:image/png|jpeg|webp` image full screen, or a `data:video/mp4|webm`
 `"video"` (with 0.1×, 0.25×, 0.5× and 1× speed buttons; the choice carries to the next clip); optional
 `at` and `of` show its place in its group (such as `3 / 8`), and `time` starts a clip
 at that many seconds. A clip may also carry `actions`, a list sorted by `t` of
-`{t, kind, label, x, y, x2, y2, thumb}`: `t` is seconds from the clip's start, `kind` is `click`, `drag`, `key`,
+`{t, kind, label, x, y, x2, y2, thumb, estimated}`: `t` is seconds from the clip's start, `kind` is `click`, `drag`, `key`,
 `type`, `scroll`, `other` or `change` (a point where the screen changed, shown as "Screen changed" when it has
 no label; unknown kinds count as `other`), `label` is up to 200 characters shown as text, `x`, `y` (and a drag's
 end `x2`, `y2`) are fractions 0 to 1 of the video picture, and `thumb` is an optional small frame, a
 `data:image/jpeg|png|webp;base64,…` URL of at most 60,000 characters (about 160 px wide; anything else is dropped).
+`estimated: true` marks an entry whose time was placed by hand on a detected change rather than logged; only
+the literal `true` counts. Its row shows `≈` before the time with the tooltip "Estimated: placed by hand on a
+detected change", and its tick is drawn hollow and dashed instead of solid.
 With actions, the view adds a list of moments beside the clip, one row per entry with its thumbnail, time and
 label (cut at three lines, the full text in a tooltip); the current row is highlighted and kept in view, and a
 click plays from just before one at the chosen speed. The clip then has one control bar right under the picture, in place
-of the browser's own controls: play / pause (also a click on the clip, or Space), the time, and a track with a tick per
+of the browser's own controls: play / pause (also a click on the clip, or Space anywhere in the view, even with Close or a
+bar button focused), the time, and a track with a tick per
 action that seeks on click or drag (a tick plays from its moment).
 The view also draws a ring or drag arrow with its label over the picture around each moment, and has a Heatmap button that shows
 every action's place at once and stays on across clips. Up to 500 actions are read; bad entries are dropped. A note is never sent until the user
