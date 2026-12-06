@@ -173,7 +173,7 @@ Playwright and `ffmpeg`.
 
 ```
 node server.mjs new      --topic T [--doc P]                  create a session, print its folder
-node server.mjs serve    --session DIR [--port N] [--host ADDR | --lan] [--open | --open-command P] [--detach]
+node server.mjs serve    --session DIR [--port N] [--host ADDR | --lan | --tailscale] [--open | --open-command P] [--detach]
                                                           serve the page; print one line per Send
                                                           (--detach: in the background, output in serve.log)
 node server.mjs sessions [--all]                               list this project's sessions
@@ -192,6 +192,20 @@ non-loopback address needs it, including `/`, `/state`, `/visual`, `/events`, an
 while loopback requests work exactly as before. Treat the LAN URL like a password: anyone
 with it can read the session and send to the agent, so share it only with the answering
 machine. The token is fresh on every serve.
+
+`--tailscale` reaches the grill from your own devices on your tailnet instead. The server
+stays on 127.0.0.1; it reads your login and MagicDNS name from `tailscale status --json` and
+runs `tailscale serve --bg --https=<port> http://127.0.0.1:<port>`, so `url --all`, the ready
+line and `server.json` carry `phoneUrl` (`https://<machine>.ts.net:<port>/?t=<token>`). A request
+that came through `tailscale serve` (recognised by the headers it adds, whatever Host it names)
+must name that ts.net host, carry your `Tailscale-User-Login`, and present the token (`?t=`, or
+the per-port HttpOnly cookie the phone URL sets); writes must come from Origin
+`https://<machine>.ts.net:<port>`. Tagged and shared nodes are refused. Stopping the server
+(exit, SIGINT, SIGTERM, SIGHUP) runs `tailscale serve --https=<port> off`; only SIGKILL leaves
+the mapping, and every serve refuses proxied requests unless it published the port itself. A
+port already published to something else fails with a clear error. If Tailscale is missing,
+down or logged out, the server serves locally and records `"tailscale": "unavailable — <why>"`.
+`--tailscale` does not combine with `--lan` or `--host`.
 
 `--open` opens the live page in a browser once the server is listening. The skill passes it
 when it starts a grill, not on resume (your open tab reconnects) and not with `--lan` (you

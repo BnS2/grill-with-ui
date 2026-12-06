@@ -2,14 +2,16 @@
 // grill-with-ui server. Plain Node, no dependencies, no build step.
 //
 //   new      --topic T [--intent I] [--doc P]         create a session folder under GRILL_HOME, print {session,key,project,id,doc,intent}
-//   serve    --session DIR [--port N] [--host ADDR | --lan] [--open | --open-command P] [--detach]
+//   serve    --session DIR [--port N] [--host ADDR | --lan | --tailscale] [--open | --open-command P] [--detach]
 //                                                   serve the page; append each Send to events.jsonl AND print the same
 //                                                   line to stdout (this process is the agent's Monitor command).
 //                                                   Without --port it retries the port it used last time, then falls
 //                                                   back to an ephemeral one, so an open tab survives a restart.
 //                                                   Loopback is the default: --lan listens on all interfaces and
 //                                                   prints a LAN URL next to the localhost one; --host ADDR is the
-//                                                   escape hatch. --open attempts to open the live page in a browser
+//                                                   escape hatch. --tailscale stays on loopback and publishes the
+//                                                   port with `tailscale serve` for the owner's devices (phoneUrl).
+//                                                   --open attempts to open the live page in a browser
 //                                                   (best effort, never fails setup); --open-command P runs P with
 //                                                   the URL as its argument instead of the OS opener.
 //                                                   For --detach startup and reuse, see SKILL.md (Wait mode).
@@ -18,7 +20,7 @@
 //   wait     --session DIR [--after N] [--timeout S] block until a Send newer than seq N lands, print it, exit 0
 //                                                   (exit 3 on timeout) — for agents without a Monitor tool
 //   url      --session DIR [--timeout S] [--all]    print the running server's url (from server.json);
-//                                                   --all also prints the LAN URL when the server exposes one
+//                                                   --all also prints the LAN and phone URLs when the server has them
 //   patch    --session DIR [--file P]               apply a JSON patch (stdin, or the file P) to state.json: merge,
 //                                                   validate, write atomically, print one short summary line
 //
@@ -210,6 +212,44 @@ function isLoopbackAddr(addr) {
 function isLoopbackHost(h) {
   return h === "127.0.0.1" || h === "localhost" || h === "::1" || h === "::ffff:127.0.0.1";
 }
+// ---- serve --tailscale ----
+// The server stays on 127.0.0.1; `tailscale serve` publishes the same port as HTTPS on this
+// machine's MagicDNS name, for the owner's own devices. GRILL_TAILSCALE swaps the CLI (tests).
+const TAILSCALE = process.env.GRILL_TAILSCALE || "tailscale";
+const tsRun = (args) => execFileSync(TAILSCALE, args, { encoding: "utf8", timeout: 8000, stdio: ["ignore", "pipe", "pipe"] });
+const tsWhy = (e) => (e.code === "ENOENT" ? "the tailscale CLI was not found"
+  : e.code === "ETIMEDOUT" || e.signal ? "the tailscale CLI did not answer within 8s"
+  : oneLine(String(e.stderr || "").split("\n").find((l) => l.trim()) || e.message));
+class TailscaleConflict extends Error {}
+// Returns { host, owner } once the port is published, or { reason } when Tailscale is missing,
+// down or logged out (the caller keeps serving locally). Throws TailscaleConflict when the port
+// is already published to something else: that mapping is not ours to replace.
+function tailscalePublish(port) {
+  let st;
+  try { st = JSON.parse(tsRun(["status", "--json"])); } catch (e) { return { reason: e instanceof SyntaxError ? "tailscale status gave no JSON" : tsWhy(e) }; }
+  if (st.BackendState !== "Running") return { reason: `tailscale is ${st.BackendState || "not running"}` };
+  const owner = st.User?.[st.Self?.UserID]?.LoginName;
+  const dns = String(st.Self?.DNSName || "").replace(/\.$/, "").toLowerCase();
+  if (!owner) return { reason: "no Tailscale login on this machine" };
+  if (!dns) return { reason: "this machine has no MagicDNS name" };
+  const host = `${dns}:${port}`, target = `http://127.0.0.1:${port}`;
+  let cfg;
+  try { cfg = JSON.parse(tsRun(["serve", "status", "--json"]).trim() || "{}") || {}; } catch (e) { return { reason: `tailscale serve status failed: ${e instanceof SyntaxError ? "no JSON" : tsWhy(e)}` }; }
+  const handlers = Object.entries(cfg.Web || {}).filter(([k]) => k.endsWith(`:${port}`)).map(([, v]) => v?.Handlers || {});
+  const ours = handlers.length === 1 && JSON.stringify(handlers[0]) === JSON.stringify({ "/": { Proxy: target } });
+  if ((cfg.TCP?.[port] || handlers.length) && !ours) {
+    const to = handlers.flatMap((h) => Object.values(h).map((x) => x?.Proxy || x?.Path || x?.Text || "?")).join(", ") || "a TCP forwarder";
+    throw new TailscaleConflict(`--tailscale: port ${port} is already published by tailscale serve (to ${to}); pass another --port, or remove that mapping with: tailscale serve --https=${port} off`);
+  }
+  try { tsRun(["serve", "--bg", `--https=${port}`, target]); } catch (e) { return { reason: `tailscale serve failed: ${tsWhy(e)}` }; }
+  return { host, owner };
+}
+function tailscaleUnpublish(port) {
+  try { execFileSync(TAILSCALE, ["serve", `--https=${port}`, "off"], { stdio: "ignore", timeout: 8000 }); } catch { /* best effort on the way out */ }
+}
+// Headers `tailscale serve` adds to every request it forwards (it overwrites client-sent
+// Tailscale-User-*, but passes the client's Host through unchanged).
+const PROXY_HEADERS = ["tailscale-headers-info", "tailscale-user-login", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto"];
 function defaultOpener(url) {
   if (process.platform === "darwin") return ["open", url];
   if (process.platform === "win32") return ["cmd", "/c", "start", "", url];
@@ -245,6 +285,8 @@ function cmdServe(o) {
   const session = mustSession(o);
   const explicitHost = o.host !== undefined ? (o.host !== true ? String(o.host) : "") : null;
   if (o.lan && explicitHost !== null) die("use --lan or --host <addr>, not both");
+  const useTs = !!o.tailscale;
+  if (useTs && (o.lan || explicitHost !== null)) die("--tailscale listens on 127.0.0.1 only; drop --lan/--host");
   const openCommand = o["open-command"] !== undefined && o["open-command"] !== true ? String(o["open-command"]) : null;
   if (o["open-command"] === true) die("--open-command needs a program path");
   if (o.open && openCommand) die("use --open or --open-command <program>, not both");
@@ -263,10 +305,11 @@ function cmdServe(o) {
   // once it listens.
   if (o.detach) return serveDetached(session);
   const anyInterface = host === "0.0.0.0" || host === "::";
-  // LAN exposure needs a per-serve secret: 128 bits minted fresh on every serve.
-  // It travels in the printed LAN URL (?t=...) and is required on every request
-  // whose socket is not loopback. Loopback keeps today's behavior untouched.
-  const exposed = needLanUrl || anyInterface || !isLoopbackHost(host);
+  // LAN or tailnet exposure needs a per-serve secret: 128 bits minted fresh on every serve.
+  // It travels in the printed LAN or phone URL (?t=...) and is required on every request
+  // whose socket is not loopback, and on every request through `tailscale serve` (whose
+  // socket is loopback). Loopback keeps today's behavior untouched.
+  const exposed = needLanUrl || anyInterface || !isLoopbackHost(host) || useTs;
   const lanToken = exposed ? crypto.randomBytes(16).toString("hex") : null;
   const tokenOk = (got) => {
     if (!lanToken || typeof got !== "string" || !got) return false;
@@ -282,6 +325,8 @@ function cmdServe(o) {
   let lastGoodState = null;
   let selfHosts = [];
   let selfOrigins = [];
+  let ts = null; // { host: "<name>.ts.net:<port>", owner } once `tailscale serve` publishes this port
+  let tsCookie = "";
 
   const send = (res, code, body, type, headers = {}) => { res.writeHead(code, { "content-type": type, "cache-control": "no-store", ...headers }); res.end(body); };
   const json = (res, code, obj, headers) => send(res, code, JSON.stringify(obj), "application/json", headers);
@@ -339,15 +384,37 @@ function cmdServe(o) {
   // it skips the allowlist (the page may be opened as http://<name>.local:<port>/?t=…), except for
   // the opaque "null" origin: the visual iframe's src carries the token too.
   const originOk = (req, u) => {
+    if (req.viaTailscale) return true; // tailnetDenied already held Origin to https://<ts host>
     const o = req.headers.origin;
     if (o === undefined || selfOrigins.includes(o)) return true;
     return o !== "null" && tokenOk(u.searchParams.get("t"));
   };
 
+  // Through `tailscale serve` the socket is always loopback and the Host is whatever the client
+  // sent (a tailnet peer can send Host: 127.0.0.1:<port>), so a proxied request is recognised by
+  // the headers the proxy adds, never by Host or socket. It must name this machine's tailnet host,
+  // carry the owner's Tailscale login (tagged and shared nodes carry none or another), and the
+  // token (?t= or the cookie set when the phone URL is opened). Without --tailscale, or when
+  // publishing failed, nothing proxied is served: a stale mapping left by a killed --tailscale
+  // serve on this port must not open the port to the tailnet.
+  const cookieToken = (req) => (String(req.headers.cookie || "").match(new RegExp(`(?:^|;\\s*)${tsCookie}=([^;]+)`)) || [])[1];
+  const tailnetDenied = (req, u) => {
+    if (!ts) return "proxied requests are not served (start with --tailscale)";
+    if (String(req.headers.host || "").toLowerCase() !== ts.host) return "unrecognized Host header";
+    if (String(req.headers["tailscale-user-login"] || "").toLowerCase() !== ts.owner.toLowerCase()) return "not the owner's Tailscale login";
+    if (!tokenOk(u.searchParams.get("t") || cookieToken(req))) return "missing or invalid token";
+    if (req.method !== "GET" && req.headers.origin !== undefined && req.headers.origin !== `https://${ts.host}`) return "cross-origin request rejected";
+    return null;
+  };
+
   const srv = http.createServer(async (req, res) => {
     const u = new URL(req.url, "http://x");
     const { pathname } = u;
-    if (!hostAllowed(req, u)) return json(res, 403, { error: "unrecognized Host header" });
+    if (PROXY_HEADERS.some((h) => req.headers[h] !== undefined) || (ts && String(req.headers.host || "").toLowerCase() === ts.host)) {
+      const why = tailnetDenied(req, u);
+      if (why) return json(res, 403, { error: why });
+      req.viaTailscale = true;
+    } else if (!hostAllowed(req, u)) return json(res, 403, { error: "unrecognized Host header" });
     // Without the token a LAN neighbor could curl a send into the agent's
     // monitor (no-Origin requests are allowed on loopback, where only local
     // processes can reach the port). Gate every non-loopback socket, all paths.
@@ -356,7 +423,10 @@ function cmdServe(o) {
     }
     if (req.method === "GET" && pathname === "/") {
       const html = fs.readFileSync(page, "utf8").replace("__GRILL_THEME__", readTheme());
-      return send(res, 200, html, "text/html; charset=utf-8");
+      // The phone keeps the token as a cookie too, so a reload without ?t= still works. One name
+      // per port: cookies ignore ports, and two grills on one ts.net host must not clobber.
+      const cookie = req.viaTailscale && u.searchParams.get("t") ? { "set-cookie": `${tsCookie}=${lanToken}; Path=/; HttpOnly; Secure; SameSite=Strict` } : {};
+      return send(res, 200, html, "text/html; charset=utf-8", cookie);
     }
     if (req.method === "GET" && pathname === "/state") {
       // `patch` swaps state.json in atomically, but a hand-written file can be caught mid-write:
@@ -433,7 +503,7 @@ function cmdServe(o) {
     if (lanToken && (needLanUrl || anyInterface)) {
       const lan = lanIPv4();
       if (lan) lanUrl = `http://${lan}:${port}/?t=${lanToken}`;
-    } else if (lanToken) {
+    } else if (lanToken && !useTs) {
       // Explicit --host with a non-loopback address: the primary URL is the LAN URL.
       url = `http://${display}:${port}/?t=${lanToken}`;
     }
@@ -445,8 +515,25 @@ function cmdServe(o) {
       selfHosts.push(`${h.includes(":") && !h.startsWith("[") ? `[${h}]` : h}:${port}`);
     }
     selfOrigins = selfHosts.map((h) => `http://${h}`);
-    writeJson(serverFile, { url, port, pid: process.pid, started: new Date().toISOString(), host, ...(lanUrl ? { lanUrl } : {}) });
-    print({ type: "ready", url, session, ...(lanUrl ? { lanUrl } : {}) });
+    let phoneUrl = null, tailscale = null;
+    if (useTs) {
+      let r;
+      try { r = tailscalePublish(port); } catch (e) { die(e.message, 1); }
+      if (r.reason) {
+        tailscale = `unavailable — ${r.reason}`;
+        process.stderr.write(`grill: tailscale: ${tailscale}; serving on ${url} only\n`);
+      } else {
+        ts = { host: r.host, owner: r.owner };
+        tsCookie = `grill_t_${port}`;
+        phoneUrl = `https://${r.host}/?t=${lanToken}`;
+        // Every way out (normal exit, die, SIGINT/SIGTERM/SIGHUP via bye) takes the mapping down.
+        // Only SIGKILL leaves it; the proxied-request gate above keeps a stale one closed.
+        process.on("exit", () => tailscaleUnpublish(port));
+      }
+    }
+    const extra = { ...(lanUrl ? { lanUrl } : {}), ...(phoneUrl ? { phoneUrl } : {}), ...(tailscale ? { tailscale } : {}) };
+    writeJson(serverFile, { url, port, pid: process.pid, started: new Date().toISOString(), host, ...extra });
+    print({ type: "ready", url, session, ...extra });
     if (o.open || openCommand) openPage(url, openCommand);
   });
   srv.listen(attempt, host);
@@ -461,6 +548,7 @@ function cmdServe(o) {
 // pipes open, can hold the agent's turn so `wait` never runs (issue #33). Instead this process
 // starts the same server as a detached child with its output in serve.log and no inherited pipes,
 // waits until it is listening, prints its ready line, and exits.
+const urlExtras = (info) => Object.fromEntries(["lanUrl", "phoneUrl", "tailscale"].filter((k) => info[k]).map((k) => [k, info[k]]));
 async function runningServer(session) {
   let info;
   try { info = JSON.parse(fs.readFileSync(path.join(session, "server.json"), "utf8")); } catch { return null; }
@@ -475,7 +563,7 @@ async function serveDetached(session) {
   const serverFile = path.join(session, "server.json");
   const log = path.join(session, "serve.log");
   const running = await runningServer(session);
-  if (running) return print({ type: "ready", url: running.url, session, ...(running.lanUrl ? { lanUrl: running.lanUrl } : {}), pid: running.pid, log, already: true });
+  if (running) return print({ type: "ready", url: running.url, session, ...urlExtras(running), pid: running.pid, log, already: true });
   const out = fs.openSync(log, "w");
   // windowsHide: no console window on Windows. detached: its own process group (POSIX: a new
   // session, so a closing terminal's SIGHUP does not reach it).
@@ -495,7 +583,7 @@ async function serveDetached(session) {
     try { info = JSON.parse(fs.readFileSync(serverFile, "utf8")); } catch { /* not written yet */ }
     if (info && info.pid === child.pid && info.url) {
       child.unref();
-      return print({ type: "ready", url: info.url, session, ...(info.lanUrl ? { lanUrl: info.lanUrl } : {}), pid: child.pid, log });
+      return print({ type: "ready", url: info.url, session, ...urlExtras(info), pid: child.pid, log });
     }
     if (exited) return fail(`the server stopped before it was ready (${exited})`);
     if (Date.now() > deadline) { try { process.kill(child.pid); } catch { /* already gone */ } return fail("the server did not start within 10s"); }
@@ -546,6 +634,8 @@ function cmdUrl(o) {
       if (info.url && (!info.pid || alive(info.pid))) {
         process.stdout.write(info.url + "\n");
         if (o.all && info.lanUrl) process.stdout.write(info.lanUrl + "\n");
+        if (o.all && info.phoneUrl) process.stdout.write(info.phoneUrl + "\n");
+        if (o.all && info.tailscale) process.stderr.write(`grill: tailscale: ${info.tailscale}\n`);
         process.exit(0);
       }
     } catch { /* not there yet */ }

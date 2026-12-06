@@ -133,9 +133,16 @@ GRILL_PATCH
    socket opens and no LAN URL prints). The LAN URL carries a per-serve `?t=` token that
    every non-loopback request must present, so share that URL only with the answering
    machine. With `--lan`, drop `--open`: the browser that matters is on the other machine.
+   `--tailscale` is opt-in, for answering from the user's own phone or laptop on their
+   tailnet: the server stays on 127.0.0.1 and `tailscale serve` publishes the port as
+   `https://<machine>.ts.net:<port>/?t=<token>` (`phoneUrl`). Only requests carrying the
+   machine owner's Tailscale login and the token get through; the mapping is removed when
+   the server stops. Not with `--lan`/`--host`. If Tailscale is missing, down or logged out
+   the server serves locally only and the ready line carries `"tailscale": "unavailable — <why>"`;
+   tell the user that reason.
 4. Run `node $SKILL/server.mjs url --session <session>`; it prints the URL
-   (with `--lan` add `--all` so it prints the LAN URL on the second line).
-5. Print ONE line: the URL (both URLs with `--lan`, the LAN one exactly as printed,
+   (with `--lan` or `--tailscale` add `--all` so it prints the LAN or phone URL on the next line).
+5. Print ONE line: the URL (both URLs with `--lan` or `--tailscale`, the second exactly as printed,
    token included, since the second machine must open that full address), how many questions wait, and the doc path (say the user can change
    the path by typing in the terminal). Return to listening.
 
@@ -470,7 +477,7 @@ On a `finish` action, or when the user says finish in the terminal:
 
 Start the server with `node $SKILL/server.mjs serve --session <session> --detach --open`
 (macOS, Linux and Windows alike); `--open` follows Start step 3's rule, so drop it on resume
-and with `--lan`. It puts the server in the background with its output in
+and with `--lan` or `--tailscale`. It puts the server in the background with its output in
 `<session>/serve.log`, prints the ready line with the URL once the server is listening, and exits;
 if a server for the session is already running it says so (`"already": true`) instead of
 starting another. Never start `serve` as a harness background task or with a shell `&`: it
