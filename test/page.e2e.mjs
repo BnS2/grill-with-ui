@@ -369,7 +369,12 @@ try {
   s.visual = { kind: "prototype", version: 1, at: new Date().toISOString(), note: "v1: first cut", thread: [], stale: false };
   writeState(s);
   await page.waitForFunction(() => document.body.classList.contains("visualize"), null, { timeout: 5000 });
-  check("view flips to the visual by itself; list and card are hidden", await page.locator("nav").isHidden() && await page.locator("main").isHidden() && await page.locator("#visual-frame").isVisible());
+  check("view flips to the visual by itself; on a wide screen the card sits beside it, the list is hidden", await page.locator("nav").isHidden() && await page.locator("body.split").count() === 1 && await page.locator("main .card").isVisible() && await page.locator("#visual-frame").isVisible()
+    && (await page.locator("#visual").boundingBox()).x + (await page.locator("#visual").boundingBox()).width <= (await page.locator("main").boundingBox()).x + 1);
+  await page.locator("#split-toggle").click();
+  check("Side by side off: the visual alone, list and card hidden", await page.locator("#split-toggle").getAttribute("aria-pressed") === "false" && await page.locator("nav").isHidden() && await page.locator("main").isHidden() && await page.locator("#visual-frame").isVisible());
+  await page.locator("#split-toggle").click();
+  check("Side by side on again", await page.locator("#split-toggle").getAttribute("aria-pressed") === "true" && await page.locator("main .card").isVisible());
   check("iframe src carries the version and the sandbox has no same-origin", (await page.locator("#visual-frame").getAttribute("src")).includes("v=1") && (await page.locator("#visual-frame").getAttribute("sandbox")) === "allow-scripts");
   check("strip shows the kind, version and note", (await page.locator("#visual-strip").textContent()).includes("Prototype") && (await page.locator("#visual-strip").textContent()).includes("v1: first cut"));
   check("iframe shows the agent's file", (await page.frameLocator("#visual-frame").locator("#proto-heading").textContent()) === "Prototype v1 heading");

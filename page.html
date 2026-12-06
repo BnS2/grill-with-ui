@@ -118,6 +118,33 @@
   #visual-frame { width: 100%; height: 100%; border: 0; background: #fff; display: block; }
   #visual-wait { display: flex; align-items: center; justify-content: center; gap: 10px; height: 100%; color: var(--ink-3); font-size: 14px; background: var(--panel); }
   #visual-wait[hidden], #visual-frame[hidden] { display: none; }
+  /* Switching views. The header button (or, on a phone, the footer one) names the view it goes to;
+     V does the same from anywhere but a text box. Side by side is the wide-screen form of the
+     visual view: the visual on the left, the current question's card and the right panel on the right. */
+  #view-switch { display: none; }
+  #split-toggle { font-size: 13px; padding: 6px 12px; }
+  #split-toggle[aria-pressed="true"] { background: var(--hover); border-color: var(--ink-3); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .aside-tabs { display: flex; gap: 6px; margin-top: 10px; }
+  .aside-tabs button { font-size: 12px; padding: 4px 10px; }
+  .aside-tabs button[aria-pressed="true"] { background: var(--hover); border-color: var(--ink-3); }
+  /* a question opened from the visual: the card is outlined for a moment, like a figure the visual is asked to show */
+  main.flash .card { outline: 3px solid var(--stage); outline-offset: 8px; border-radius: 6px; }
+  @media (min-width: 1100px) {
+    body.visualize.split { grid-template-columns: minmax(0, 1fr) clamp(380px, 36vw, 560px); grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+    body.visualize.split #visual { grid-column: 1; grid-row: 3 / 5; }
+    body.visualize.split main { display: block; grid-column: 2; grid-row: 3; padding: 24px 28px 32px; border-left: 1px solid var(--rule); }
+    body.visualize.split main .card h2 { font-size: 24px; }
+    body.visualize.split aside { grid-column: 2; grid-row: 4; max-height: 40vh; border-top: 1px solid var(--rule); }
+    /* the panel's buttons name its thread, so the heading gives its row to the messages */
+    body.visualize.split aside .head { padding: 12px 22px 8px; } body.visualize.split aside .head h3 { display: none; }
+    body.visualize.split aside .head .sub { margin-top: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* the add-image row and the add button share a row under a shorter box */
+    body.visualize.split aside .compose { padding: 10px 22px 12px; gap: 6px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+    body.visualize.split aside .compose textarea { grid-column: 1 / -1; min-height: 44px; height: 48px; }
+    body.visualize.split aside .compose .att-row { margin-top: 0; }
+    body.visualize.split footer { grid-row: 5; }
+  }
 
   main { grid-row: 3; grid-column: 2; overflow-y: auto; padding: 36px 44px 60px; background: var(--panel); }
   .card { max-width: 680px; }
@@ -299,6 +326,11 @@
     /* #visual-frame is height:100%, so the pane needs a resolved height: the whole screen
        above the sticky footer (--foot is measured), so the boards are not boxed in */
     #visual { height: calc(100dvh - var(--head, 56px) - var(--foot, 64px)); }
+
+    /* Once there is a visual, the switch lives in the sticky footer, under the thumb and above the
+       home indicator, so it is in reach at any scroll position; the header keeps its room for the title. */
+    body.has-visual header #visualize { display: none; }
+    body.has-visual #view-switch { display: inline-flex; align-items: center; }
   }
 
   /* Five looping animations had no escape hatch. The blanket reset below stops
@@ -408,6 +440,7 @@
   <button id="terms-toggle" type="button">Terms</button>
   <div id="terms"></div>
   <button id="visualize" type="button" hidden>Visualize</button>
+  <button id="split-toggle" type="button" aria-pressed="false" title="Show the visual and the current question together" hidden>Side by side</button>
   <span id="subagent-opt" hidden><input type="checkbox" id="use-subagent" checked><label for="use-subagent">Use subagent</label><span id="subagent-info" class="info" tabindex="0" role="img" aria-label="Using subagents frees up your main context for grilling. You can switch this off once you are done grilling to make the visualization build faster." data-tip="Using subagents frees up your main context for grilling. You can switch this off once you are done grilling to make the visualization build faster.">i</span></span>
   <span class="status"><span class="dot" id="agent-dot"></span><span id="agent-status">connecting…</span></span>
   <button id="theme-toggle" type="button" data-mode="system">
@@ -426,6 +459,7 @@
   <span class="staged-list" id="staged-list"></span>
   <span class="warn" id="send-why"></span>
   <span class="hint">⌘↩ send</span>
+  <button id="view-switch" type="button" aria-keyshortcuts="v" hidden>Visual</button>
   <span id="finish-area"></span>
   <button class="primary" id="send" type="button" disabled>Send to Agent</button>
 </footer>
@@ -560,7 +594,9 @@ let lastOk = Date.now(), gone = false, confirmFinish = false, intentOpen = false
 // listener counts as listening, so the page never warns on a guess.
 let listener = null;
 let local = fresh();
-function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true }; }
+// split: on a wide screen the visual view shows the current question beside the visual (the default);
+// panel: what the right panel shows then, the visual's feedback or the question's discussion.
+function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true, split: true, panel: "visual" }; }
 function load() { local = fresh(); try { const v = localStorage.getItem(storeKey); if (v) local = Object.assign(fresh(), JSON.parse(v)); } catch {} }
 function save() { try { localStorage.setItem(storeKey, JSON.stringify(local)); } catch {} }
 
@@ -600,6 +636,11 @@ const hasVisual = () => { const v = visual(); return !!v && (Number(v.version) |
 const drawing = () => { const v = visual(); return v && v.drawing && typeof v.drawing === "object" ? v.drawing : null; };
 const drawStuck = () => { const d = drawing(); return !!d && Date.now() - Date.parse(d.since || 0) > DRAW_GRACE_MS; };
 const activeView = () => (local.view === "visualize" && hasVisual() ? "visualize" : "questions");
+// Side by side needs room for both: below this width the visual view is the visual alone.
+const wideMQ = matchMedia("(min-width: 1100px)");
+const isSplit = () => activeView() === "visualize" && local.split !== false && wideMQ.matches;
+// The right panel shows the visual's feedback in the visual view, unless side by side was set to the discussion.
+const panelIsVisual = () => activeView() === "visualize" && !(isSplit() && local.panel === "question");
 // A multi question takes a set of options: rec.options and answer.options. A single one
 // takes rec.option and answer.option. keysOf reads either shape, so callers need not care.
 const isMulti = (q) => !!(q && q.multi);
@@ -637,7 +678,7 @@ function onState() {
   }
   if (!selected || !byId(selected)) selected = (firstOpen() || {}).id || null;
   render();
-  if (locked() !== sentLocked) syncVisual();
+  if (locked() !== sentLocked || JSON.stringify(figureLinks()) !== sentFigures) syncVisual();
 }
 
 // ---- staging ----
@@ -669,16 +710,45 @@ let shownView = null;
 // On a phone the panes stack into one page under a pinned header; the visual is sized to the
 // space between header and footer and scrolled to sit right under the header.
 const narrow = () => matchMedia("(max-width: 760px)").matches;
+// Where each view was left, so switching back lands there instead of at the top: the page scroll on
+// a phone, the card's own scroll on wider screens (a hidden pane can come back scrolled to the top).
+// jump overrides it once, for explicit navigation: "visual" (Look at) or "question" (opened from the visual).
+const viewScroll = {};
+// settling: a view change is waiting for settleView, so a scroll the change itself causes is not taken as the user's.
+let mainTop = 0, jump = null, flashTimer = 0, settling = false;
+$("main").addEventListener("scroll", () => { if (!settling && $("main").offsetParent) mainTop = $("main").scrollTop; }, { passive: true });
 function measureChrome() {
   const root = document.documentElement.style;
   root.setProperty("--head", document.querySelector("header").offsetHeight + "px");
   root.setProperty("--foot", document.querySelector("footer").offsetHeight + "px");
 }
-// Scrolls only on a view change: the visual to just under the header, the questions to the top.
+// Runs after a view change or an explicit jump. A view comes back where it was left; the first
+// time, the visual sits just under the header and the questions start at the top.
 function settleView() {
-  if (!narrow()) return;
+  const to = jump; jump = null; settling = false;
+  const main = $("main"), head = document.querySelector("header").offsetHeight;
+  if (!narrow()) {
+    if (!main.offsetParent) return;
+    if (to === "question") main.scrollTop = 0; else if (main.scrollTop !== mainTop) main.scrollTop = mainTop;
+    mainTop = main.scrollTop; return;
+  }
   measureChrome();
-  scrollTo(0, activeView() === "visualize" ? $("visual").offsetTop - document.querySelector("header").offsetHeight : 0);
+  const visualTop = $("visual").offsetTop - head;
+  if (to === "visual") return scrollTo(0, visualTop);
+  if (to === "question") return scrollTo(0, Math.max(0, main.offsetTop - head));
+  const saved = viewScroll[activeView()];
+  scrollTo(0, typeof saved === "number" ? saved : activeView() === "visualize" ? visualTop : 0);
+}
+// V (or the header or footer switch) flips between the questions and the visual.
+function toggleView() { if (!hasVisual()) return; local.view = activeView() === "visualize" ? "questions" : "visualize"; commit(); }
+// A visual's "← Question" button: show that question's card (beside the visual when side by side),
+// scrolled to its top and outlined for a moment.
+function openQuestion(id) {
+  selected = id;
+  if (!isSplit()) local.view = "questions";
+  jump = "question"; commit();
+  const main = $("main"); main.classList.add("flash");
+  clearTimeout(flashTimer); flashTimer = setTimeout(() => main.classList.remove("flash"), 2000);
 }
 // The footer grows when a note is staged and the header when it unfolds; keep the visual's
 // height in step without moving the page.
@@ -691,13 +761,19 @@ new ResizeObserver(() => { if (narrow()) measureChrome(); }).observe(document.qu
 let showPending = null;
 const postShow = (label) => { const w = $("visual-frame").contentWindow; if (w) w.postMessage({ type: "grill-show", label }, "*"); };
 function showFigure(label) {
-  local.view = "visualize"; commit();
+  local.view = "visualize"; jump = "visual"; commit();
   showPending = { label, until: Date.now() + 5000 };
   requestAnimationFrame(() => requestAnimationFrame(() => postShow(label)));
 }
 // The visual mirrors the staged feedback notes (its own boards' comments with Undo); this page stays the only owner.
-let sentLocked = null;
-function syncVisual() { const w = $("visual-frame").contentWindow; sentLocked = locked(); if (w) w.postMessage({ type: "grill-staged", notes: local.vfeedback.slice(), locked: sentLocked }, "*"); }
+// It also gets, per figure label, the first question that names it in figures, so it can offer a
+// way back to that question (grill-open-question).
+let sentLocked = null, sentFigures = null;
+const figureLinks = () => { const out = [], seen = new Set();
+  for (const q of qs()) for (const f of Array.isArray(q.figures) ? q.figures : []) if (typeof f === "string" && !seen.has(f)) { seen.add(f); out.push({ label: f, id: q.id }); }
+  return out; };
+function syncVisual() { const w = $("visual-frame").contentWindow; sentLocked = locked(); const figures = figureLinks(); sentFigures = JSON.stringify(figures);
+  if (w) w.postMessage({ type: "grill-staged", notes: local.vfeedback.slice(), locked: sentLocked, figures }, "*"); }
 // ---- pending: sent, not yet recorded by the agent (agent.handled < seq) ----
 const pendingActions = (id) => local.pending.flatMap((p) => p.actions.filter((a) => a.q === id));
 const lastPending = () => local.pending[local.pending.length - 1] || null;
@@ -801,8 +877,13 @@ async function explore(id) {
 }
 
 // ---- rendering ----
-function render() { withThreadScroll(() => withInputs(() => { document.body.classList.toggle("visualize", activeView() === "visualize"); renderBanner(); renderHeader(); renderNav(); renderMain(); renderVisual(); renderAside(); renderFooter(); }));
-  if (activeView() !== shownView) { shownView = activeView(); requestAnimationFrame(settleView); } }
+function render() { const y = scrollY;
+  withThreadScroll(() => withInputs(() => { const b = document.body.classList; b.toggle("visualize", activeView() === "visualize"); b.toggle("split", isSplit()); b.toggle("has-visual", hasVisual());
+    renderBanner(); renderHeader(); renderNav(); renderMain(); renderVisual(); renderAside(); renderFooter(); }));
+  const changed = activeView() !== shownView;
+  if (changed && shownView && narrow()) viewScroll[shownView] = y;
+  if (changed) shownView = activeView();
+  if (changed || jump) { settling = true; requestAnimationFrame(settleView); } }
 function tick() { renderStatus(); renderSend(); }
 function withInputs(fn) {
   const act = document.activeElement; const keep = act && act.tagName === "TEXTAREA" ? { id: act.id, s: act.selectionStart, e: act.selectionEnd } : null;
@@ -817,7 +898,7 @@ function withInputs(fn) {
 // something you have not read yet should.
 const BOTTOM_SLACK = 32; // px from the bottom that still counts as following the thread
 const threadKey = () => {
-  if (activeView() === "visualize") return "visual";
+  if (panelIsVisual()) return "visual";
   const q = byId(selected);
   return "q:" + (selected || "") + (q && q.explore ? "|x" + (q.explore.at || "") : "");
 };
@@ -865,7 +946,16 @@ function renderHeader() {
 function renderVisualizeButton() {
   const b = $("visualize"); const v = visual(); const lk = locked();
   $("subagent-opt").hidden = lk; $("use-subagent").checked = useSubagent();
-  if (hasVisual()) { b.hidden = false; b.disabled = false; b.title = ""; b.textContent = activeView() === "visualize" ? "Questions" : `Visual · v${esc(v.version)}`; return; }
+  const sw = $("view-switch"), sp = $("split-toggle");
+  sw.hidden = sp.hidden = !hasVisual(); sp.hidden ||= !wideMQ.matches;
+  if (hasVisual()) {
+    const back = activeView() === "visualize";
+    for (const x of [b, sw]) { x.hidden = false; x.disabled = false; x.textContent = back ? "Questions" : `Visual · v${v.version}`;
+      x.title = (back ? "Back to the questions" : "Show the visual") + " (V)"; x.setAttribute("aria-keyshortcuts", "v"); }
+    sp.setAttribute("aria-pressed", String(isSplit()));
+    return;
+  }
+  b.removeAttribute("aria-keyshortcuts");
   if (lk) { b.hidden = true; return; }
   b.hidden = false;
   if (isVisualizing()) { b.disabled = true; b.title = ""; b.innerHTML = `<span class="spin"></span>Visualizing…`; return; }
@@ -1003,9 +1093,9 @@ function renderMain() {
 }
 function renderAside() {
   const aside = $("aside");
-  if (activeView() === "visualize") return renderFeedback(aside);
+  if (panelIsVisual()) return renderFeedback(aside);
   const q = byId(selected);
-  if (!q) { aside.innerHTML = ""; return; }
+  if (!q) { aside.innerHTML = isSplit() ? `<div class="head">${panelTabs()}</div>` : ""; bindPanelTabs(aside); return; }
   const s = local.staged[q.id] || {}; const lk = locked(); const d = local.drafts[q.id] || {};
   const thread = Array.isArray(q.thread) ? q.thread : [];
   const msgs = thread.map((m) => `<div class="msg ${m.who === "agent" ? "agent" : "user"}"><div class="who">${esc(m.who)}${m.at ? " · " + timeOf(m.at) : ""}</div><div class="text">${rich(m.text)}</div></div>`).join("")
@@ -1021,14 +1111,23 @@ function renderAside() {
   }
   if (isExploring(q.id)) explore += `<div class="explore-wait"><span class="spin"></span> Exploring: the agent is writing a pros and cons table for this question.</div>`;
   aside.innerHTML = `
-    <div class="head"><h3>Discussion</h3><div class="sub">${esc(q.id).toUpperCase()} · ${esc(q.title)}<span class="count">${thread.length} message${thread.length === 1 ? "" : "s"}</span></div></div>
+    <div class="head"><h3>Discussion</h3><div class="sub">${esc(q.id).toUpperCase()} · ${esc(q.title)}<span class="count">${thread.length} message${thread.length === 1 ? "" : "s"}</span></div>${panelTabs()}</div>
     <div class="msgs">${explore}${msgs || (explore ? "" : `<div class="empty-thread">Nothing yet. Ask anything about this question; the agent answers here on the next send.</div>`)}</div>
     ${lk ? "" : `<div class="compose"><textarea id="thread-in" placeholder="Dig deeper on ${esc(q.id).toUpperCase()}…">${esc(d.thread || "")}</textarea><button id="stage-thread" type="button" title="Stage message (⌘↩)">Add to discussion</button></div>`}`;
   aside.querySelectorAll("[data-rm]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); removeThread(q.id, Number(a.dataset.rm)); }));
+  bindPanelTabs(aside);
   if (lk) return;
   $("stage-thread").onclick = () => { const t = $("thread-in").value.trim(); if (t) stageThread(q.id, t); };
   $("thread-in").oninput = (e) => { (local.drafts[q.id] = local.drafts[q.id] || {}).thread = e.target.value; save(); renderFooter(); };
 }
+// Side by side, the right panel holds one of two threads: the visual's feedback or the question's discussion.
+function panelTabs() {
+  if (!isSplit()) return "";
+  const vis = panelIsVisual(), q = byId(selected);
+  return `<div class="aside-tabs" role="group" aria-label="Right panel"><button type="button" data-panel="visual" aria-pressed="${vis}">Visual feedback</button>`
+    + `<button type="button" data-panel="question" aria-pressed="${!vis}">Discussion${q ? " · " + esc(q.id).toUpperCase() : ""}</button></div>`;
+}
+function bindPanelTabs(aside) { aside.querySelectorAll("[data-panel]").forEach((b) => (b.onclick = () => { local.panel = b.dataset.panel; save(); render(); })); }
 function renderFeedback(aside) {
   const v = visual(); const lk = locked(); const d = local.drafts.__visual || {};
   const thread = Array.isArray(v.thread) ? v.thread : [];
@@ -1036,10 +1135,11 @@ function renderFeedback(aside) {
     + pendingOfType("visual-feedback").map((a) => `<div class="msg user pending"><div class="who"><span class="spin"></span>you · sending</div><div class="text">${rich(a.text)}</div></div>`).join("")
     + local.vfeedback.map((t, i) => `<div class="msg user staged"><div class="who">you · staged</div><div class="text">${rich(t)}</div>${lk ? "" : `<a href="#" class="rm" data-rmf="${i}" title="Remove">×</a>`}</div>`).join("");
   aside.innerHTML = `
-    <div class="head"><h3>Visual feedback</h3><div class="sub">${v.kind === "diagram" ? "Diagram" : "Prototype"} · v${esc(v.version)}<span class="count">${thread.length} message${thread.length === 1 ? "" : "s"}</span></div></div>
+    <div class="head"><h3>Visual feedback</h3><div class="sub">${v.kind === "diagram" ? "Diagram" : "Prototype"} · v${esc(v.version)}<span class="count">${thread.length} message${thread.length === 1 ? "" : "s"}</span></div>${panelTabs()}</div>
     <div class="msgs">${msgs || `<div class="empty-thread">Nothing yet. Say what is wrong or missing in the visual; the agent redraws it on the next send. If a note contradicts an answered question, that question is reopened for you.</div>`}</div>
     ${lk ? "" : `<div class="compose"><textarea id="feedback-in" placeholder="Feedback on the visual…">${esc(d.thread || "")}</textarea><button id="stage-feedback" type="button" title="Stage feedback (⌘↩)">Add feedback</button></div>`}`;
   aside.querySelectorAll("[data-rmf]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); removeFeedback(Number(a.dataset.rmf)); }));
+  bindPanelTabs(aside);
   if (lk) return;
   $("stage-feedback").onclick = () => { const t = $("feedback-in").value.trim(); if (t) stageFeedback(t); };
   $("feedback-in").oninput = (e) => { (local.drafts.__visual = local.drafts.__visual || {}).thread = e.target.value; save(); renderFooter(); };
@@ -1085,7 +1185,11 @@ function renderSend() {
 $("send").onclick = send;
 $("intent").onclick = () => { if ($("intent").classList.contains("show")) { intentOpen = !intentOpen; render(); } };
 $("use-subagent").onchange = (e) => { local.subagent = e.target.checked; commit(); };
-$("visualize").onclick = () => { if (hasVisual()) { local.view = activeView() === "visualize" ? "questions" : "visualize"; commit(); } else visualize(); };
+$("visualize").onclick = () => { if (hasVisual()) toggleView(); else visualize(); };
+$("view-switch").onclick = toggleView;
+// Side by side: from the questions it opens the visual with the card beside it; in the visual view it turns the card on or off.
+$("split-toggle").onclick = () => { if (activeView() === "visualize") local.split = !isSplit(); else { local.view = "visualize"; local.split = true; } commit(); };
+wideMQ.addEventListener("change", () => render());
 $("hdr-more").onclick = () => { const h = document.querySelector("header"); const open = h.classList.toggle("open"); $("hdr-more").setAttribute("aria-expanded", String(open)); $("hdr-more").textContent = open ? "✕" : "⋯"; };
 $("terms-toggle").onclick = () => { $("levels").classList.remove("show"); $("terms").classList.toggle("show"); };
 $("levels-toggle").onclick = () => { $("terms").classList.remove("show"); $("levels").classList.toggle("show"); };
@@ -1108,6 +1212,14 @@ document.addEventListener("click", (e) => {
   if (!e.target.closest("#terms") && !e.target.closest("#terms-toggle")) $("terms").classList.remove("show");
   if (!e.target.closest("#levels") && !e.target.closest("#levels-toggle")) $("levels").classList.remove("show");
 });
+// V switches views, except while typing (a text box, a contenteditable), with a modifier held, or
+// while an image or clip is full screen (its own keys, arrows included, belong to that view).
+const viewKey = (e) => e.key === "v" && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.repeat && $("zoom").hidden;
+document.addEventListener("keydown", (e) => {
+  if (!viewKey(e) || e.defaultPrevented || (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])"))) return;
+  if (!hasVisual()) return;
+  e.preventDefault(); toggleView();
+});
 document.addEventListener("keydown", (e) => {
   if (!((e.metaKey || e.ctrlKey) && e.key === "Enter")) return;
   // First press in a compose box stages the draft so a second press can send it.
@@ -1125,13 +1237,19 @@ document.addEventListener("keydown", (e) => {
 poll();
 // Message bridge for the visual. The visual runs in a sandboxed frame with an opaque origin, so
 // it cannot touch this page; it may ask only to stage or unstage a feedback note (the user still
-// presses Send), to upload an image for a note, or to show one of its images full screen. Messages from anything but that frame are
-// ignored, and neither request sends anything to the agent.
+// presses Send), to upload an image for a note, to show one of its images full screen, to open a
+// question this page has (by id), or to switch views (V pressed inside it). Messages from anything
+// but that frame are ignored, and no request sends anything to the agent.
 addEventListener("message", (e) => {
   const d = e.data;
   if (e.source !== $("visual-frame").contentWindow || !d || typeof d !== "object") return;
   if (d.type === "grill-feedback" && typeof d.text === "string" && d.text.trim() && d.text.length <= 4000 && !locked()) {
     local.vfeedback.push(d.text.trim()); commit();
+  } else if (d.type === "grill-open-question" && typeof d.id === "string" && d.id.length <= 200 && byId(d.id)) {
+    openQuestion(d.id);
+  } else if (d.type === "grill-key" && d.key === "v") {
+    // V pressed while focus was inside the visual: keys there never reach this page
+    if (hasVisual() && $("zoom").hidden) toggleView();
   } else if (d.type === "grill-unstage" && typeof d.text === "string" && !locked()) {
     const i = local.vfeedback.lastIndexOf(d.text); if (i >= 0) { local.vfeedback.splice(i, 1); commit(); }
   } else if (d.type === "grill-attach" && typeof d.data === "string" && /^data:image\/[\w.+-]+;base64,/.test(d.data) && d.data.length <= 16e6 && !locked()) {

@@ -1,0 +1,199 @@
+// Switching between the questions and the visual: the switch in reach at any scroll position
+// (header on wide screens, sticky footer on a phone), the V key, side by side on a wide screen,
+// the visual's way back to a question (grill-open-question, grill-key), and each view keeping
+// its scroll position.
+// PLAYWRIGHT_PKG=/path/to/@playwright/test/index.mjs node test/view-switch.e2e.mjs
+// Optional GRILL_EVIDENCE_DIR saves screenshots.
+import { spawn, execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const { chromium } = await import(process.env.PLAYWRIGHT_PKG || "@playwright/test");
+const evidence = process.env.GRILL_EVIDENCE_DIR;
+if (evidence) mkdirSync(evidence, { recursive: true });
+const server = join(dirname(fileURLToPath(import.meta.url)), "..", "server.mjs");
+const env = { ...process.env, GRILL_HOME: mkdtempSync(join(tmpdir(), "grill-view-switch-")) };
+const { session } = JSON.parse(execFileSync(process.execPath, [server, "new", "--topic", "View switch"], { env, encoding: "utf8", cwd: mkdtempSync(join(tmpdir(), "grill-view-proj-")) }));
+const stateFile = join(session, "state.json");
+const state = JSON.parse(readFileSync(stateFile, "utf8"));
+const long = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of a long body, so the card scrolls.`).join("\n");
+const question = (id, fig) => ({ id, round: 1, deps: [], title: `Case ${id.toUpperCase()}`, body: long, options: [{ k: "A", text: "Pass" }, { k: "B", text: "Fail" }],
+  rec: { option: "A", why: "It passed." }, status: "open", durable: false, updated: false, thread: [], figures: [fig] });
+state.questions = [question("q1", "B1 · First case"), question("q2", "B2 · Second case"), question("q3", "B3 · Third case")];
+state.agent = { status: "waiting", since: new Date().toISOString(), handled: 0 };
+state.visual = { kind: "prototype", version: 1, at: new Date().toISOString(), note: "Evidence", thread: [], stale: false };
+writeFileSync(stateFile, JSON.stringify(state, null, 2));
+// A tall visual that speaks the bridge: it keeps what the page sends, scrolls to a figure on
+// grill-show, and posts grill-open-question and grill-key as a board visual does.
+writeFileSync(join(session, "visual.html"), `<!doctype html><title>fixture</title><body style="margin:0">
+${["B1 · First case", "B2 · Second case", "B3 · Third case"].map((l, i) => `<figure data-label="${l}" style="height:900px;margin:0;border-bottom:1px solid #ccc"><figcaption>${l}</figcaption><button id="open-${i + 1}" onclick="parent.postMessage({type:'grill-open-question',id:'q${i + 1}'},'*')">Back to Q${i + 1}</button></figure>`).join("")}
+<button id="open-bad" onclick="parent.postMessage({type:'grill-open-question',id:'nope'},'*')">bad</button>
+<textarea id="ta"></textarea>
+<script>
+window.got = [];
+addEventListener("message", (e) => { if (e.source !== parent) return; window.got.push(e.data);
+  if (e.data.type === "grill-show") { const f = [...document.querySelectorAll("figure")].find((x) => x.dataset.label === e.data.label); if (f) scrollTo(0, f.offsetTop); } });
+addEventListener("keydown", (e) => { if (e.key === "v" && !e.target.closest("textarea")) parent.postMessage({ type: "grill-key", key: "v" }, "*"); });
+</script></body>`);
+
+const results = [];
+const check = (name, ok, extra = "") => { results.push({ name, ok }); if (!ok) console.log("FAIL", name, extra); };
+const child = spawn(process.execPath, [server, "serve", "--session", session], { env, stdio: ["ignore", "pipe", "inherit"] });
+let browser;
+try {
+  const url = await new Promise((resolve, reject) => {
+    let out = ""; const t = setTimeout(() => reject(new Error("Server did not become ready")), 5000);
+    child.stdout.on("data", (c) => { out += c; const line = out.split("\n").find((s) => s.includes('"type":"ready"')); if (line) { clearTimeout(t); resolve(JSON.parse(line).url); } });
+  });
+  browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  const shot = async (p, name) => { if (evidence) await p.screenshot({ path: join(evidence, name) }); };
+  const body = (p) => p.evaluate(() => ({ visualize: document.body.classList.contains("visualize"), split: document.body.classList.contains("split") }));
+  const frameY = (p) => p.frameLocator("#visual-frame").locator("body").evaluate(() => scrollY);
+  const got = (p) => p.frameLocator("#visual-frame").locator("body").evaluate(() => window.got);
+
+  // ---- wide screen ----
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const errors = []; page.on("pageerror", (e) => errors.push(String(e)));
+  await page.goto(url);
+  await page.locator(".card").waitFor();
+  const vz = page.locator("#visualize");
+  check("wide: the header switch names where it goes and its key", (await vz.textContent()) === "Visual · v1" && (await vz.getAttribute("title")) === "Show the visual (V)" && (await vz.getAttribute("aria-keyshortcuts")) === "v");
+  check("wide: Side by side shows, not pressed; the footer switch stays hidden", await page.locator("#split-toggle").isVisible() && (await page.locator("#split-toggle").getAttribute("aria-pressed")) === "false" && await page.locator("#view-switch").isHidden());
+  check("wide: the page itself never scrolls, so the header switch is always on screen", await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1));
+  await page.locator(".item", { hasText: "Q2" }).click();
+  await page.locator("main").evaluate((m) => { m.scrollTop = 400; });
+  await page.waitForTimeout(100);
+  await page.keyboard.press("v");
+  check("wide: V opens the visual, side by side by default", JSON.stringify(await body(page)) === '{"visualize":true,"split":true}' && (await page.locator("#split-toggle").getAttribute("aria-pressed")) === "true");
+  check("wide: side by side keeps the card where it was", Math.abs((await page.locator("main").evaluate((m) => m.scrollTop)) - 400) <= 1);
+  await page.frameLocator("#visual-frame").locator("#open-1").waitFor();
+  const g0 = await got(page);
+  check("wide: grill-staged carries each figure's question", JSON.stringify(g0.filter((m) => m.type === "grill-staged").pop().figures) === JSON.stringify([{ label: "B1 · First case", id: "q1" }, { label: "B2 · Second case", id: "q2" }, { label: "B3 · Third case", id: "q3" }]));
+  await shot(page, "wide-side-by-side.png");
+
+  // visual → question, side by side: the card changes beside the visual, flashed, scrolled to its top
+  await page.frameLocator("#visual-frame").locator("body").evaluate(() => scrollTo(0, 1700));
+  await page.frameLocator("#visual-frame").locator("#open-3").click();
+  await page.waitForFunction(() => document.querySelector(".item.selected")?.dataset.q === "q3");
+  check("wide: a visual's open-question selects the question and keeps side by side", JSON.stringify(await body(page)) === '{"visualize":true,"split":true}' && (await page.locator(".card h2").textContent()) === "Case Q3");
+  check("wide: the opened card is outlined and at its top", await page.locator("main.flash").count() === 1 && (await page.locator("main").evaluate((m) => m.scrollTop)) === 0);
+  check("wide: the visual stays where it was", Math.abs((await frameY(page)) - 1700) <= 2);
+  await shot(page, "wide-open-question-flash.png");
+  await page.waitForFunction(() => !document.querySelector("main.flash"), null, { timeout: 4000 });
+  check("wide: the outline fades after a moment", true);
+  await page.frameLocator("#visual-frame").locator("#open-bad").click();
+  await page.evaluate(() => postMessage({ type: "grill-open-question", id: "q1" }, "*"));
+  await page.waitForTimeout(300);
+  check("wide: an unknown id, or the message from anything but the frame, is ignored", (await page.locator(".item.selected").getAttribute("data-q")) === "q3");
+
+  // Look at from the card side by side: the visual scrolls, the card stays
+  await page.frameLocator("#visual-frame").locator("body").evaluate(() => scrollTo(0, 0));
+  await page.locator('[data-fig="B3 · Third case"]').click();
+  await page.waitForTimeout(200);
+  check("wide: Look at side by side scrolls the visual and keeps the card", Math.abs((await frameY(page)) - 1800) <= 2 && (await page.locator(".card h2").textContent()) === "Case Q3" && (await body(page)).split);
+
+  // right panel switches between the visual's feedback and the discussion
+  check("wide: the right panel starts on the visual's feedback", (await page.locator("aside .head h3").textContent()) === "Visual feedback" && await page.locator(".aside-tabs [aria-pressed=true]").textContent() === "Visual feedback");
+  await page.locator('.aside-tabs [data-panel="question"]').click();
+  check("wide: the panel's Discussion tab shows the question's thread", (await page.locator("aside .head h3").textContent()) === "Discussion" && await page.locator("#thread-in").count() === 1);
+  await page.locator('.aside-tabs [data-panel="visual"]').click();
+
+  // V: ignored in a text box, with a modifier, and while an image is full screen; works from inside the visual
+  await page.locator("#feedback-in").focus(); await page.keyboard.press("v");
+  check("wide: V typed in a text box stays text", (await page.locator("#feedback-in").inputValue()) === "v" && (await body(page)).visualize);
+  await page.locator("#feedback-in").fill(""); await page.locator("main").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("Shift+V"); await page.keyboard.press("Alt+v");
+  check("wide: V with a modifier does nothing", (await body(page)).visualize);
+  await page.evaluate(() => { document.getElementById("zoom").hidden = false; });
+  await page.keyboard.press("v");
+  check("wide: V does nothing while the full-screen view is open", (await body(page)).visualize);
+  await page.evaluate(() => { document.getElementById("zoom").hidden = true; });
+  await page.frameLocator("#visual-frame").locator("#open-2").focus();
+  await page.keyboard.press("v");
+  await page.waitForFunction(() => !document.body.classList.contains("visualize"));
+  check("wide: V pressed inside the visual switches to the questions (grill-key)", (await vz.textContent()) === "Visual · v1" && (await vz.getAttribute("title")) === "Show the visual (V)");
+
+  // visual alone (Side by side off): the card pane hides and comes back where it was
+  await page.locator(".item", { hasText: "Q2" }).click();
+  await page.locator("main").evaluate((m) => { m.scrollTop = 300; });
+  await page.waitForTimeout(100);
+  await page.locator("#split-toggle").click(); // from the questions: the visual, side by side
+  await page.locator("#split-toggle").click(); // and off: the visual alone
+  check("wide: Side by side off leaves the visual alone", JSON.stringify(await body(page)) === '{"visualize":true,"split":false}' && await page.locator("main").isHidden());
+  await page.frameLocator("#visual-frame").locator("body").evaluate(() => scrollTo(0, 1000));
+  await page.keyboard.press("v");
+  await page.waitForFunction(() => !document.body.classList.contains("visualize"));
+  await page.waitForTimeout(100);
+  check("wide: back on the questions, the card is where it was left", Math.abs((await page.locator("main").evaluate((m) => m.scrollTop)) - 300) <= 1);
+  await vz.click();
+  await page.waitForTimeout(100);
+  check("wide: back on the visual, it is where it was left", Math.abs((await frameY(page)) - 1000) <= 2);
+  await page.frameLocator("#visual-frame").locator("#open-1").click();
+  await page.waitForFunction(() => !document.body.classList.contains("visualize"));
+  check("wide: with the visual alone, open-question goes to the questions on that card", (await page.locator(".item.selected").getAttribute("data-q")) === "q1" && (await page.locator("main").evaluate((m) => m.scrollTop)) === 0);
+  await page.locator("#terms-toggle").focus(); await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
+  check("wide: a keyboard-focused button shows a focus ring", await page.evaluate(() => { const b = document.activeElement; return b.tagName === "BUTTON" && b.matches(":focus-visible") && getComputedStyle(b).outlineStyle === "solid"; }));
+  check("wide: no page errors", errors.length === 0, errors.join(" | "));
+
+  // ---- narrower desktop: no side by side ----
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await vz.click();
+  check("medium: below 1100 px the visual view is the visual alone and Side by side hides", JSON.stringify(await body(page)) === '{"visualize":true,"split":false}' && await page.locator("#split-toggle").isHidden());
+  await vz.click();
+  await page.close();
+
+  // ---- phone ----
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  const ph = await ctx.newPage();
+  const perr = []; ph.on("pageerror", (e) => perr.push(String(e)));
+  await ph.goto(url);
+  await ph.locator(".card").waitFor();
+  const sw = ph.locator("#view-switch");
+  check("phone: the switch sits in the footer and the header one is hidden", await sw.isVisible() && await ph.locator("header #visualize").isHidden() && (await sw.textContent()) === "Visual · v1");
+  await ph.evaluate(() => scrollTo(0, 700));
+  await ph.waitForTimeout(100);
+  const box = await sw.boundingBox();
+  check("phone: mid-scroll the switch is on screen, at the bottom, finger-sized", box.y > 844 - 140 && box.y + box.height <= 844 && box.height >= 44, JSON.stringify(box));
+  check("phone: the footer does not cover the page's end", await ph.evaluate(() => { scrollTo(0, document.documentElement.scrollHeight); const f = document.querySelector("footer").getBoundingClientRect(), a = document.querySelector("aside").getBoundingClientRect(); return a.bottom <= f.top + 1; }));
+  await ph.evaluate(() => scrollTo(0, 700));
+  await ph.waitForTimeout(100);
+  await shot(ph, "phone-questions-mid-scroll.png");
+  const qY = await ph.evaluate(() => scrollY);
+  await sw.click();
+  await ph.waitForFunction(() => document.body.classList.contains("visualize"));
+  await ph.waitForTimeout(150);
+  const visTop = await ph.evaluate(() => document.getElementById("visual").offsetTop - document.querySelector("header").offsetHeight);
+  check("phone: the first visit to the visual puts it under the header", Math.abs((await ph.evaluate(() => scrollY)) - visTop) <= 2 && (await sw.textContent()) === "Questions");
+  await shot(ph, "phone-visual.png");
+  await ph.frameLocator("#visual-frame").locator("body").evaluate(() => scrollTo(0, 1200));
+  await sw.click();
+  await ph.waitForFunction(() => !document.body.classList.contains("visualize"));
+  await ph.waitForTimeout(150);
+  check("phone: back on the questions, the page is where it was left", Math.abs((await ph.evaluate(() => scrollY)) - qY) <= 2, `${qY} vs ${await ph.evaluate(() => scrollY)}`);
+  await sw.click();
+  await ph.waitForFunction(() => document.body.classList.contains("visualize"));
+  await ph.waitForTimeout(150);
+  check("phone: back on the visual, it is where it was left", Math.abs((await frameY(ph)) - 1200) <= 2);
+  await ph.frameLocator("#visual-frame").locator("#open-2").click();
+  await ph.waitForFunction(() => !document.body.classList.contains("visualize"));
+  await ph.waitForTimeout(150);
+  const mainTop = await ph.evaluate(() => document.getElementById("main").offsetTop - document.querySelector("header").offsetHeight);
+  check("phone: open-question shows that card at the top of the screen, outlined", (await ph.locator(".item.selected").getAttribute("data-q")) === "q2" && Math.abs((await ph.evaluate(() => scrollY)) - mainTop) <= 2 && await ph.locator("main.flash").count() === 1);
+  await shot(ph, "phone-open-question.png");
+  await ph.evaluate(() => scrollTo(0, 0));
+  await ph.frameLocator("#visual-frame").locator("body").evaluate(() => scrollTo(0, 0));
+  await ph.locator(`[data-fig="B2 · Second case"]`).click();
+  await ph.waitForFunction(() => document.body.classList.contains("visualize"));
+  await ph.waitForTimeout(250);
+  check("phone: Look at goes to the visual's top, scrolled to its figure", Math.abs((await ph.evaluate(() => scrollY)) - visTop) <= 2 && Math.abs((await frameY(ph)) - 900) <= 2);
+  check("phone: no page errors", perr.length === 0, perr.join(" | "));
+  await ctx.close();
+} finally {
+  if (browser) await browser.close();
+  child.kill();
+}
+const failed = results.filter((r) => !r.ok);
+console.log(`view switch e2e: ${results.length - failed.length}/${results.length} checks passed${failed.length ? " — FAILED: " + failed.map((r) => r.name).join("; ") : ""}`);
+process.exit(failed.length ? 1 : 0);
