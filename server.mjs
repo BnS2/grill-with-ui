@@ -33,6 +33,7 @@ import os from "node:os";
 import tty from "node:tty";
 import { execFileSync, spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import * as tailnet from "./tailnet.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const HERE = path.dirname(SELF);
@@ -58,10 +59,10 @@ const print = (obj) => process.stdout.write(JSON.stringify(obj) + "\n");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const die = (msg, code = 2) => { process.stderr.write(`grill: ${msg}\n`); process.exit(code); };
 // Atomic: a temp file in the same folder, then rename, so a reader never sees half a file.
-function writeJson(file, obj) {
+function writeJson(file, obj, mode) {
   const text = JSON.stringify(obj, null, 2) + "\n";
   const tmp = `${file}.${process.pid}.tmp`;
-  try { fs.writeFileSync(tmp, text); fs.renameSync(tmp, file); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
+  try { fs.writeFileSync(tmp, text, mode ? { mode } : undefined); fs.renameSync(tmp, file); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
   return Buffer.byteLength(text);
 }
 function mustSession(o) {
@@ -89,11 +90,11 @@ function cmdNew(o) {
   const project = projectRoot(process.cwd());
   const key = keyOf(project);
   const dir = path.join(HOME, "sessions", key);
-  fs.mkdirSync(dir, { recursive: true });
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const id = stamp();
   let session = path.join(dir, id);
   for (let n = 2; fs.existsSync(session); n++) session = path.join(dir, `${id}-${n}`);
-  fs.mkdirSync(session);
+  fs.mkdirSync(session, { mode: 0o700 }); // owner-only: state, sends and attachments are the user's
   const now = new Date().toISOString();
   writeJson(path.join(session, "state.json"), {
     topic: typeof o.topic === "string" ? o.topic : "",
@@ -214,42 +215,18 @@ function isLoopbackHost(h) {
 }
 // ---- serve --tailscale ----
 // The server stays on 127.0.0.1; `tailscale serve` publishes the same port as HTTPS on this
-// machine's MagicDNS name, for the owner's own devices. GRILL_TAILSCALE swaps the CLI (tests).
-const TAILSCALE = process.env.GRILL_TAILSCALE || "tailscale";
-const tsRun = (args) => execFileSync(TAILSCALE, args, { encoding: "utf8", timeout: 8000, stdio: ["ignore", "pipe", "pipe"] });
-const tsWhy = (e) => (e.code === "ENOENT" ? "the tailscale CLI was not found"
-  : e.code === "ETIMEDOUT" || e.signal ? "the tailscale CLI did not answer within 8s"
-  : oneLine(String(e.stderr || "").split("\n").find((l) => l.trim()) || e.message));
-class TailscaleConflict extends Error {}
-// Returns { host, owner } once the port is published, or { reason } when Tailscale is missing,
-// down or logged out (the caller keeps serving locally). Throws TailscaleConflict when the port
-// is already published to something else: that mapping is not ours to replace.
-function tailscalePublish(port) {
-  let st;
-  try { st = JSON.parse(tsRun(["status", "--json"])); } catch (e) { return { reason: e instanceof SyntaxError ? "tailscale status gave no JSON" : tsWhy(e) }; }
-  if (st.BackendState !== "Running") return { reason: `tailscale is ${st.BackendState || "not running"}` };
-  const owner = st.User?.[st.Self?.UserID]?.LoginName;
-  const dns = String(st.Self?.DNSName || "").replace(/\.$/, "").toLowerCase();
-  if (!owner) return { reason: "no Tailscale login on this machine" };
-  if (!dns) return { reason: "this machine has no MagicDNS name" };
-  const host = `${dns}:${port}`, target = `http://127.0.0.1:${port}`;
-  let cfg;
-  try { cfg = JSON.parse(tsRun(["serve", "status", "--json"]).trim() || "{}") || {}; } catch (e) { return { reason: `tailscale serve status failed: ${e instanceof SyntaxError ? "no JSON" : tsWhy(e)}` }; }
-  const handlers = Object.entries(cfg.Web || {}).filter(([k]) => k.endsWith(`:${port}`)).map(([, v]) => v?.Handlers || {});
-  const ours = handlers.length === 1 && JSON.stringify(handlers[0]) === JSON.stringify({ "/": { Proxy: target } });
-  if ((cfg.TCP?.[port] || handlers.length) && !ours) {
-    const to = handlers.flatMap((h) => Object.values(h).map((x) => x?.Proxy || x?.Path || x?.Text || "?")).join(", ") || "a TCP forwarder";
-    throw new TailscaleConflict(`--tailscale: port ${port} is already published by tailscale serve (to ${to}); pass another --port, or remove that mapping with: tailscale serve --https=${port} off`);
-  }
-  try { tsRun(["serve", "--bg", `--https=${port}`, target]); } catch (e) { return { reason: `tailscale serve failed: ${tsWhy(e)}` }; }
-  return { host, owner };
+// machine's MagicDNS name, for the owner's own devices. All of it lives in tailnet.mjs.
+// GRILL_TAILSCALE swaps the CLI and GRILL_TOKEN_TTL_MS the token lifetime (tests).
+const tsRun = tailnet.tailscaleRunner(process.env.GRILL_TAILSCALE || "tailscale");
+// Ports this machine's grills published, with the pid that owns each, so the next
+// serve --tailscale removes a mapping whose server was SIGKILLed.
+const TS_REGISTRY = path.join(HOME, "ts-mappings.json");
+// Grill creates its session folders under HOME/sessions; those it may tighten to owner-only.
+function ownSessionDir(session) {
+  const root = path.join(HOME, "sessions") + path.sep;
+  if (!path.resolve(session).startsWith(root)) return;
+  try { fs.chmodSync(session, 0o700); } catch { /* not ours to change */ }
 }
-function tailscaleUnpublish(port) {
-  try { execFileSync(TAILSCALE, ["serve", `--https=${port}`, "off"], { stdio: "ignore", timeout: 8000 }); } catch { /* best effort on the way out */ }
-}
-// Headers `tailscale serve` adds to every request it forwards (it overwrites client-sent
-// Tailscale-User-*, but passes the client's Host through unchanged).
-const PROXY_HEADERS = ["tailscale-headers-info", "tailscale-user-login", "x-forwarded-for", "x-forwarded-host", "x-forwarded-proto"];
 function defaultOpener(url) {
   if (process.platform === "darwin") return ["open", url];
   if (process.platform === "win32") return ["cmd", "/c", "start", "", url];
@@ -310,7 +287,8 @@ function cmdServe(o) {
   // whose socket is not loopback, and on every request through `tailscale serve` (whose
   // socket is loopback). Loopback keeps today's behavior untouched.
   const exposed = needLanUrl || anyInterface || !isLoopbackHost(host) || useTs;
-  const lanToken = exposed ? crypto.randomBytes(16).toString("hex") : null;
+  const lanToken = exposed ? tailnet.newToken() : null;
+  const started = Date.now(); // the tailnet token lives TOKEN_TTL of server uptime
   const tokenOk = (got) => {
     if (!lanToken || typeof got !== "string" || !got) return false;
     const a = Buffer.from(got), b = Buffer.from(lanToken);
@@ -327,8 +305,15 @@ function cmdServe(o) {
   let selfOrigins = [];
   let ts = null; // { host: "<name>.ts.net:<port>", owner } once `tailscale serve` publishes this port
   let tsCookie = "";
+  // Loopback and --tailscale requests go through tailnet.gate; --lan and a non-loopback --host
+  // keep their own Host/token checks below.
+  const gated = !needLanUrl && !anyInterface && isLoopbackHost(host);
+  const gateCfg = () => ({
+    port: srv.address()?.port, localHosts: selfHosts, publicHost: ts?.host, owner: ts?.owner,
+    token: lanToken, tokenIssued: started, ttl: Number(process.env.GRILL_TOKEN_TTL_MS) || tailnet.TOKEN_TTL,
+  });
 
-  const send = (res, code, body, type, headers = {}) => { res.writeHead(code, { "content-type": type, "cache-control": "no-store", ...headers }); res.end(body); };
+  const send = (res, code, body, type, headers = {}) => { res.writeHead(code, { "content-type": type, "cache-control": "no-store", ...tailnet.SECURITY_HEADERS, ...headers }); res.end(body); };
   const json = (res, code, obj, headers) => send(res, code, JSON.stringify(obj), "application/json", headers);
   // A Send is a few KB even with long thread messages; 1 MB is generous and keeps a runaway
   // or hostile client from growing this process without bound. Rejects with TOO_LARGE.
@@ -384,36 +369,36 @@ function cmdServe(o) {
   // it skips the allowlist (the page may be opened as http://<name>.local:<port>/?t=…), except for
   // the opaque "null" origin: the visual iframe's src carries the token too.
   const originOk = (req, u) => {
-    if (req.viaTailscale) return true; // tailnetDenied already held Origin to https://<ts host>
+    if (req.gated) return true; // tailnet.gate already held Origin to this server's own
     const o = req.headers.origin;
     if (o === undefined || selfOrigins.includes(o)) return true;
     return o !== "null" && tokenOk(u.searchParams.get("t"));
   };
 
   // Through `tailscale serve` the socket is always loopback and the Host is whatever the client
-  // sent (a tailnet peer can send Host: 127.0.0.1:<port>), so a proxied request is recognised by
-  // the headers the proxy adds, never by Host or socket. It must name this machine's tailnet host,
-  // carry the owner's Tailscale login (tagged and shared nodes carry none or another), and the
-  // token (?t= or the cookie set when the phone URL is opened). Without --tailscale, or when
-  // publishing failed, nothing proxied is served: a stale mapping left by a killed --tailscale
-  // serve on this port must not open the port to the tailnet.
-  const cookieToken = (req) => (String(req.headers.cookie || "").match(new RegExp(`(?:^|;\\s*)${tsCookie}=([^;]+)`)) || [])[1];
-  const tailnetDenied = (req, u) => {
-    if (!ts) return "proxied requests are not served (start with --tailscale)";
-    if (String(req.headers.host || "").toLowerCase() !== ts.host) return "unrecognized Host header";
-    if (String(req.headers["tailscale-user-login"] || "").toLowerCase() !== ts.owner.toLowerCase()) return "not the owner's Tailscale login";
-    if (!tokenOk(u.searchParams.get("t") || cookieToken(req))) return "missing or invalid token";
-    if (req.method !== "GET" && req.headers.origin !== undefined && req.headers.origin !== `https://${ts.host}`) return "cross-origin request rejected";
-    return null;
+  // sent (a tailnet peer can send Host: 127.0.0.1:<port>), so tailnet.gate recognises a proxied
+  // request by the headers the proxy adds, never by Host or socket; see tailnet.mjs. Without
+  // --tailscale, or when publishing failed, nothing proxied is served: a stale mapping left on
+  // this port must not open it to the tailnet. A token failure on the page itself gets a short
+  // logged-out page instead of JSON, so the phone says what happened.
+  const gateDenied = (req, res, u) => {
+    const why = tailnet.gate({
+      host: req.headers.host, login: req.headers["tailscale-user-login"], origin: req.headers.origin, method: req.method,
+      token: u.searchParams.get("t") || (tsCookie ? tailnet.readCookie(req.headers.cookie, tsCookie) : undefined),
+      proxied: tailnet.isProxied(req.headers),
+    }, gateCfg());
+    if (!why) return false;
+    if (tailnet.isTokenReason(why) && req.method === "GET" && u.pathname === "/" && /text\/html/.test(req.headers.accept || "")) send(res, 403, tailnet.loggedOutPage(), "text/html; charset=utf-8");
+    else json(res, 403, { error: why });
+    return true;
   };
 
   const srv = http.createServer(async (req, res) => {
     const u = new URL(req.url, "http://x");
     const { pathname } = u;
-    if (PROXY_HEADERS.some((h) => req.headers[h] !== undefined) || (ts && String(req.headers.host || "").toLowerCase() === ts.host)) {
-      const why = tailnetDenied(req, u);
-      if (why) return json(res, 403, { error: why });
-      req.viaTailscale = true;
+    if (gated || tailnet.isProxied(req.headers)) {
+      if (gateDenied(req, res, u)) return;
+      req.gated = true;
     } else if (!hostAllowed(req, u)) return json(res, 403, { error: "unrecognized Host header" });
     // Without the token a LAN neighbor could curl a send into the agent's
     // monitor (no-Origin requests are allowed on loopback, where only local
@@ -425,7 +410,8 @@ function cmdServe(o) {
       const html = fs.readFileSync(page, "utf8").replace("__GRILL_THEME__", readTheme());
       // The phone keeps the token as a cookie too, so a reload without ?t= still works. One name
       // per port: cookies ignore ports, and two grills on one ts.net host must not clobber.
-      const cookie = req.viaTailscale && u.searchParams.get("t") ? { "set-cookie": `${tsCookie}=${lanToken}; Path=/; HttpOnly; Secure; SameSite=Strict` } : {};
+      const viaTs = ts && String(req.headers.host || "").toLowerCase() === ts.host;
+      const cookie = viaTs && u.searchParams.get("t") ? { "set-cookie": tailnet.tokenCookie(tsCookie, lanToken, gateCfg()) } : {};
       return send(res, 200, html, "text/html; charset=utf-8", cookie);
     }
     if (req.method === "GET" && pathname === "/state") {
@@ -466,7 +452,7 @@ function cmdServe(o) {
       const kind = imageKind(bytes);
       if (!kind) return json(res, 415, { error: "only PNG, JPEG, WebP or GIF images" });
       const name = crypto.createHash("sha256").update(bytes).digest("hex").slice(0, 16) + "." + kind;
-      fs.mkdirSync(attachDir, { recursive: true });
+      fs.mkdirSync(attachDir, { recursive: true, mode: 0o700 });
       const file = path.join(attachDir, name);
       if (!fs.existsSync(file)) { fs.writeFileSync(file + ".tmp", bytes); fs.renameSync(file + ".tmp", file); }
       return json(res, 200, { ok: true, ref: "attachments/" + name, path: file });
@@ -518,21 +504,28 @@ function cmdServe(o) {
     let phoneUrl = null, tailscale = null;
     if (useTs) {
       let r;
-      try { r = tailscalePublish(port); } catch (e) { die(e.message, 1); }
+      try {
+        const dead = tailnet.sweepStale({ run: tsRun, registry: TS_REGISTRY });
+        if (dead.length) process.stderr.write(`grill: tailscale: removed stale mapping${dead.length > 1 ? "s" : ""} for port ${dead.join(", ")} (its server was gone)\n`);
+      } catch { /* the sweep is housekeeping; publishing decides */ }
+      try { r = tailnet.publish(port, { run: tsRun, registry: TS_REGISTRY }); } catch (e) { die(`--tailscale: ${e.message}`, 1); }
       if (r.reason) {
         tailscale = `unavailable — ${r.reason}`;
         process.stderr.write(`grill: tailscale: ${tailscale}; serving on ${url} only\n`);
       } else {
         ts = { host: r.host, owner: r.owner };
-        tsCookie = `grill_t_${port}`;
+        tsCookie = tailnet.cookieName("grill_t", port);
         phoneUrl = `https://${r.host}/?t=${lanToken}`;
         // Every way out (normal exit, die, SIGINT/SIGTERM/SIGHUP via bye) takes the mapping down.
-        // Only SIGKILL leaves it; the proxied-request gate above keeps a stale one closed.
-        process.on("exit", () => tailscaleUnpublish(port));
+        // Only SIGKILL leaves it: the gate keeps a stale one closed, and the next serve --tailscale
+        // removes it (sweepStale, from the pid recorded in ts-mappings.json).
+        process.on("exit", () => tailnet.unpublish(port, { run: tsRun, registry: TS_REGISTRY }));
       }
     }
     const extra = { ...(lanUrl ? { lanUrl } : {}), ...(phoneUrl ? { phoneUrl } : {}), ...(tailscale ? { tailscale } : {}) };
-    writeJson(serverFile, { url, port, pid: process.pid, started: new Date().toISOString(), host, ...extra });
+    ownSessionDir(session);
+    writeJson(serverFile, { url, port, pid: process.pid, started: new Date().toISOString(), host, ...extra }, 0o600);
+    try { fs.chmodSync(serverFile, 0o600); } catch { /* best effort */ }
     print({ type: "ready", url, session, ...extra });
     if (o.open || openCommand) openPage(url, openCommand);
   });
@@ -564,7 +557,8 @@ async function serveDetached(session) {
   const log = path.join(session, "serve.log");
   const running = await runningServer(session);
   if (running) return print({ type: "ready", url: running.url, session, ...urlExtras(running), pid: running.pid, log, already: true });
-  const out = fs.openSync(log, "w");
+  const out = fs.openSync(log, "w", 0o600);
+  try { fs.fchmodSync(out, 0o600); } catch { /* best effort: an older serve.log may be 0644 */ }
   // windowsHide: no console window on Windows. detached: its own process group (POSIX: a new
   // session, so a closing terminal's SIGHUP does not reach it).
   const child = spawn(process.execPath, [SELF, ...process.argv.slice(2).filter((a) => a !== "--detach")],

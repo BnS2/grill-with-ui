@@ -147,11 +147,13 @@ guarantee that an agent is listening.
 
 ## Files
 
-Session state lives outside your repo, so there is nothing to gitignore:
+Session state lives outside your repo, so there is nothing to gitignore. Session folders are
+owner-only (0700), and `server.json` and `serve.log` 0600:
 
 ```
 ~/.grill-with-ui/
   ui.json        global UI prefs shared by every grill (theme)
+  ts-mappings.json  ports `serve --tailscale` published, with the owning pid (0600)
   sessions/<project-key>/<YYYYMMDD-HHMMSS>/
     state.json     written only by the agent, through `patch` (questions, recommendations, threads, status)
     events.jsonl   appended only by the page, one line per Send
@@ -164,7 +166,9 @@ Session state lives outside your repo, so there is nothing to gitignore:
 `<project-key>` is the git common root of the project with slashes turned into dashes, so
 every worktree of a repo sees the same sessions; outside git it is the working directory.
 
-In this repo: `server.mjs` (the server and CLI), `page.html` (the page), `SKILL.md` (the
+In this repo: `server.mjs` (the server and CLI), `tailnet.mjs` (the Tailscale phone-page
+kit: publishing, the request gate, token cookie; the reference copy other skills copy, checked
+by the shared `test/tailnet-cases.json`), `page.html` (the page), `SKILL.md` (the
 prompt the agent follows), `test/`, and `design/` + `docs/design.md` (how it was designed).
 `design/record-demo.mjs` re-records the GIF above by driving the real page; it needs
 Playwright and `ffmpeg`.
@@ -199,11 +203,19 @@ runs `tailscale serve --bg --https=<port> http://127.0.0.1:<port>`, so `url --al
 line and `server.json` carry `phoneUrl` (`https://<machine>.ts.net:<port>/?t=<token>`). A request
 that came through `tailscale serve` (recognised by the headers it adds, whatever Host it names)
 must name that ts.net host, carry your `Tailscale-User-Login`, and present the token (`?t=`, or
-the per-port HttpOnly cookie the phone URL sets); writes must come from Origin
-`https://<machine>.ts.net:<port>`. Tagged and shared nodes are refused. Stopping the server
-(exit, SIGINT, SIGTERM, SIGHUP) runs `tailscale serve --https=<port> off`; only SIGKILL leaves
-the mapping, and every serve refuses proxied requests unless it published the port itself. A
-port already published to something else fails with a clear error. If Tailscale is missing,
+the per-port HttpOnly cookie the phone URL sets); writes must carry Origin
+`https://<machine>.ts.net:<port>` exactly (a write with no Origin is refused). Tagged and
+shared nodes are refused. The token, and with it the cookie, expires 12 hours after the server
+started; the phone then gets a short "link has expired" page (API paths answer JSON 403), and
+a fresh serve prints a fresh link. Once loaded, the page drops `?t=` from the address bar. Every
+response carries `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`.
+Stopping the server (exit, SIGINT, SIGTERM, SIGHUP) runs `tailscale serve --https=<port> off`.
+Only SIGKILL leaves the mapping: every serve refuses proxied requests unless it published the
+port itself, and the next `serve --tailscale` removes it (it records each published port with
+its pid in `~/.grill-with-ui/ts-mappings.json`, and turns off only a dead pid's mapping that
+still points to `127.0.0.1:<that port>`). To remove one by hand: `tailscale serve --https=<port> off`.
+A port already published to something else, or one with Funnel on (public internet), fails
+with a clear error. If Tailscale is missing,
 down or logged out, the server serves locally and records `"tailscale": "unavailable — <why>"`.
 `--tailscale` does not combine with `--lan` or `--host`.
 

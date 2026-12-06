@@ -469,6 +469,10 @@ const CHECK = '<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="1
 // on loopback there is no token and the paths stay exactly as before.
 const LAN_TOKEN = new URLSearchParams(location.search).get("t") || "";
 const withToken = (p) => LAN_TOKEN ? p + (p.includes("?") ? "&" : "?") + "t=" + encodeURIComponent(LAN_TOKEN) : p;
+// Over https (the tailnet phone URL) the server has just set the token cookie, so the token
+// leaves the address bar (history, screenshots, a shared tab). LAN pages are http and keep it,
+// since a reload there has no cookie to fall back on.
+if (LAN_TOKEN && location.protocol === "https:") history.replaceState(history.state, "", location.pathname + location.hash);
 // ---- image attachments ----
 // Any comment box takes images: paste, drop, or the Add image button (a picture icon with +) (a phone's photo picker).
 // The page shrinks each image, uploads it to /attach, and inserts `[image: attachments/<name>]`

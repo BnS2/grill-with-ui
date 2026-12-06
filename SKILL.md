@@ -136,10 +136,14 @@ GRILL_PATCH
    `--tailscale` is opt-in, for answering from the user's own phone or laptop on their
    tailnet: the server stays on 127.0.0.1 and `tailscale serve` publishes the port as
    `https://<machine>.ts.net:<port>/?t=<token>` (`phoneUrl`). Only requests carrying the
-   machine owner's Tailscale login and the token get through; the mapping is removed when
-   the server stops. Not with `--lan`/`--host`. If Tailscale is missing, down or logged out
-   the server serves locally only and the ready line carries `"tailscale": "unavailable — <why>"`;
-   tell the user that reason.
+   machine owner's Tailscale login and the token get through (writes also need the page's own
+   https Origin); the token lasts 12 hours of server uptime, after which the phone shows a
+   "link has expired" page: restart the serve and give the new `phoneUrl`. The mapping is
+   removed when the server stops; one left by a killed server is removed by the next
+   `serve --tailscale` (by hand: `tailscale serve --https=<port> off`). It refuses to start
+   if Funnel is on for that port. Not with `--lan`/`--host`. If Tailscale is missing, down or
+   logged out the server serves locally only and the ready line carries
+   `"tailscale": "unavailable — <why>"`; tell the user that reason.
 4. Run `node $SKILL/server.mjs url --session <session>`; it prints the URL
    (with `--lan` or `--tailscale` add `--all` so it prints the LAN or phone URL on the next line).
 5. Print ONE line: the URL (both URLs with `--lan` or `--tailscale`, the second exactly as printed,
