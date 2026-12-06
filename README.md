@@ -341,6 +341,10 @@ The page check needs Playwright with Chromium; point `PLAYWRIGHT_PKG` at an exis
 or run it with `@playwright/test` installed next to the repo. It starts a real server on a
 throwaway session and drives the page end to end (staging, reload, send, working state,
 server restart, finished state).
+The view-switch check covers the header and phone footer switch, the V key, Side by side as a
+setting apart from the view (S), the one-letter shortcuts S, F, D, T, L and M with their
+keycaps, keys forwarded from the visual as `grill-key`, a visual's way back to a question, S, D,
+T and M acting only when their control is on screen, and each view keeping its scroll position.
 The manual-visual check covers explicit regeneration and sandbox isolation both in the
 iframe and in a separate tab. The focused toggle check covers both drawing modes, the
 choice at Send time, and per-grill persistence. The listener check starts a `serve --detach`
