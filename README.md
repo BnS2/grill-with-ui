@@ -237,14 +237,15 @@ The visual may post four messages to the page, and the page accepts them only fr
 visual frame: `{type: "grill-feedback", text}` stages a visual feedback note,
 `{type: "grill-unstage", text}` removes one staged note, `{type: "grill-attach", id, data}`
 uploads a `data:image/…` URL and answers `{type: "grill-attached", id, ref}` (or `error`),
-and `{type: "grill-zoom", src, label}`
-shows a `data:image/png|jpeg|webp` image full screen. A note is never sent until the user
+and `{type: "grill-zoom", src, label, kind, at, of}`
+shows a `data:image/png|jpeg|webp` image full screen, or a `data:video/mp4|webm` clip when `kind` is
+`"video"`; optional `at` and `of` show its place in its group (such as `3 / 8`). A note is never sent until the user
 presses Send, and feedback is refused once the grill is finished. Back the other way, the page posts `{type: "grill-show", label}` when a question's **Look at**
 button opens the visual, so a visual can scroll to and highlight the figure with that label, and the page
 posts `{type: "grill-staged", notes, locked}` to the frame when it loads and whenever the staged
 notes or the finished state change. While an image is full screen, the left and right arrow keys
 post `{type: "grill-zoom-step", dir}` (`-1` or `1`), and a visual that knows its images answers
-with `grill-zoom` for the previous or next one. A visual made of exported design boards uses these for a
+with `grill-zoom` for the previous or next one in the same group, or nothing at either end. A visual made of exported design boards uses these for a
 comment box under each board with Undo, and a full-screen view on tap.
 
 `GRILL_HOME` overrides `~/.grill-with-ui`.
