@@ -249,8 +249,10 @@ end `x2`, `y2`) are fractions 0 to 1 of the video picture, and `thumb` is an opt
 `data:image/jpeg|png|webp;base64,…` URL of at most 60,000 characters (about 160 px wide; anything else is dropped).
 With actions, the view adds a list of moments beside the clip, one row per entry with its thumbnail, time and
 label (cut at three lines, the full text in a tooltip); the current row is highlighted and kept in view, and a
-click seeks to just before one and pauses. A strip right under the picture has a tick per action that seeks on click or drag,
-a ring or drag arrow with its label over the picture around each moment, and a Heatmap button that shows
+click plays from just before one at the chosen speed. The clip then has one control bar right under the picture, in place
+of the browser's own controls: play / pause (also a click on the clip, or Space), the time, and a track with a tick per
+action that seeks on click or drag (a tick plays from its moment).
+The view also draws a ring or drag arrow with its label over the picture around each moment, and has a Heatmap button that shows
 every action's place at once and stays on across clips. Up to 500 actions are read; bad entries are dropped. A note is never sent until the user
 presses Send, and feedback is refused once the grill is finished. Back the other way, the page posts `{type: "grill-show", label}` when a question's **Look at**
 button opens the visual, so a visual can scroll to and highlight the figure with that label, and the page
