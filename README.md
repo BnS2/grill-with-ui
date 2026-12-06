@@ -227,7 +227,7 @@ session responses or submit an accepted Send. This sandbox does not disable netw
 the [visual brief](visual-brief.md#the-file) defines the artifact's offline requirements.
 POST bodies over 1 MB on `/send` and `/theme` are refused with 413.
 
-Any comment box on the page takes images: paste one, drop one, or use **Add image** (on a
+Any comment box on the page takes images: paste one, drop one, or use the **Add image** icon (on a
 phone it opens the photo picker). The page scales large images to 2000 px, uploads them with
 `POST /attach` (PNG, JPEG, WebP or GIF, checked by content, at most 8 MB), and inserts
 `[image: attachments/<name>]` into the text. The file is kept in the session's `attachments/`
@@ -242,7 +242,9 @@ shows a `data:image/png|jpeg|webp` image full screen. A note is never sent until
 presses Send, and feedback is refused once the grill is finished. Back the other way, the page posts `{type: "grill-show", label}` when a question's **Look at**
 button opens the visual, so a visual can scroll to and highlight the figure with that label, and the page
 posts `{type: "grill-staged", notes, locked}` to the frame when it loads and whenever the staged
-notes or the finished state change. A visual made of exported design boards uses these for a
+notes or the finished state change. While an image is full screen, the left and right arrow keys
+post `{type: "grill-zoom-step", dir}` (`-1` or `1`), and a visual that knows its images answers
+with `grill-zoom` for the previous or next one. A visual made of exported design boards uses these for a
 comment box under each board with Undo, and a full-screen view on tap.
 
 `GRILL_HOME` overrides `~/.grill-with-ui`.
