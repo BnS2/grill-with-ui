@@ -2,11 +2,16 @@
 // Seam: pure md(text) -> safe HTML. No DOM, no server.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { md, esc } from "../markdown.mjs";
+import { md, esc, attr } from "../markdown.mjs";
 
-test("esc writes a CR as &#13;, so a figure label keeps it inside an attribute", () => {
-  assert.equal(esc("B4 ·\rx"), "B4 ·&#13;x");
-  assert.equal(md("a\r\nb"), "a&#13;\nb");
+test("only attribute values write a CR as &#13;; text keeps it, so a bare CR still breaks the line", () => {
+  assert.equal(attr(`B4 ·\r"x"`), "B4 ·&#13;&quot;x&quot;");
+  assert.equal(esc("a\rb"), "a\rb");
+  assert.equal(md("a\rb\r\nc"), "a\rb\r\nc");
+});
+
+test("a link destination with a CR stays plain text", () => {
+  assert.equal(md("[x](https://example.com/a\rb)"), "[x](https://example.com/a\rb)");
 });
 
 test("backticks render as code and HTML is escaped", () => {

@@ -1,16 +1,20 @@
 // Minimal markdown renderer for grill-with-ui (issue #9).
 // Zero dependencies, no build step. Escape first, then add safe tags.
-// A CR is written as &#13;: the HTML parser turns a raw one into LF, so an attribute (a figure label) would lose it.
 // This module is the testable seam. page.html inlines the same function.
 export function esc(s) {
-  return String(s ?? "").replace(/[&<>"'\r]/g, (c) => ({
+  return String(s ?? "").replace(/[&<>"']/g, (c) => ({
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",
     '"': "&quot;",
     "'": "&#39;",
-    "\r": "&#13;",
   })[c]);
+}
+
+// For attribute values that are read back (a figure label, a question id): the HTML parser turns a
+// raw CR there into LF, so it is written as &#13;. Text keeps esc, where a bare CR still breaks a line.
+export function attr(s) {
+  return esc(s).replace(/\r/g, "&#13;");
 }
 
 function formatInline(text) {

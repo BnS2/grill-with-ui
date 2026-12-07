@@ -356,7 +356,7 @@ try {
 
   // ---- a question id of any length (the server sets no cap) and a figure label with a CR ----
   const longId = "q" + "x".repeat(200), crLabel = "B4 ·\rCR case";
-  state.questions.push(question(longId, crLabel));
+  state.questions.push({ ...question(longId, crLabel), body: "First line\rSecond line [x](https://example.com/a\rb)" });
   writeFileSync(stateFile, JSON.stringify(state, null, 2));
   const lp = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const lerr = []; lp.on("pageerror", (e) => lerr.push(String(e)));
@@ -365,6 +365,8 @@ try {
   await lp.frameLocator("#visual-frame").locator("body").evaluate((b, id) => parent.postMessage({ type: "grill-open-question", id }, "*"), longId);
   await lp.waitForFunction((id) => document.querySelector(".item.selected")?.dataset.q === id, longId);
   check("long id: a 201-character question id opens its question", (await lp.locator(".card h2").textContent()) === `Case ${longId.toUpperCase()}`);
+  check("CR text: a bare CR in the body still breaks the line, and a link with a CR stays text",
+    (await lp.locator(".card .body").innerText()) === "First line\nSecond line [x](https://example.com/a\nb)" && await lp.locator(".card .body a").count() === 0);
   check("long id: grill-staged links the CR label to that id", (await got(lp)).filter((m) => m.type === "grill-staged").pop().figures.some((f) => f.label === crLabel && f.id === longId));
   await lp.locator(".card [data-fig]").click();
   await lp.waitForTimeout(200);

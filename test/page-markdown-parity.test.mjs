@@ -7,24 +7,25 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
-import { md as libMd, esc as libEsc } from "../markdown.mjs";
+import { md as libMd, esc as libEsc, attr as libAttr } from "../markdown.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pageHtml = fs.readFileSync(path.join(here, "..", "page.html"), "utf8");
 
 // The page's own escape function: md() builds on it, so the parity check
 // must run against what the page actually ships, not a copy.
-function loadPageEsc() {
-  const line = pageHtml.match(/^const esc = .*$/m);
-  assert.ok(line, "const esc missing in page.html");
+function loadPageEsc(name = "esc") {
+  const lines = ["esc", name].map((n) => pageHtml.match(new RegExp(`^const ${n} = .*$`, "m")));
+  assert.ok(lines.every(Boolean), `const ${name} missing in page.html`);
   const sandbox = {};
   vm.createContext(sandbox);
-  vm.runInContext(`${line[0]}; globalThis.__esc = esc;`, sandbox);
-  assert.equal(typeof sandbox.__esc, "function", "esc not defined in page.html");
-  return sandbox.__esc;
+  vm.runInContext(`${[...new Set(lines.map((l) => l[0]))].join("\n")}; globalThis.__f = ${name};`, sandbox);
+  assert.equal(typeof sandbox.__f, "function", `${name} not defined in page.html`);
+  return sandbox.__f;
 }
 
 const pageEsc = loadPageEsc();
+const pageAttr = loadPageEsc("attr");
 
 function loadPageMd() {
   const begin = pageHtml.indexOf("// ---- markdown BEGIN ----");
@@ -41,6 +42,8 @@ function loadPageMd() {
 const pageMd = loadPageMd();
 
 const cases = [
+  "line one\rline two\r\nthree",
+  "[x](https://example.com/a\rb)",
   "Use `code` here",
   "**bold**",
   "*italic*",
@@ -76,6 +79,7 @@ test("page.html inline md matches markdown.mjs", () => {
 test("page.html esc matches markdown.mjs esc", () => {
   for (const input of [`<a href="x" title='y'>&amp;</a>`, "a\rb\r\nc", "", null, undefined, 42]) {
     assert.equal(pageEsc(input), libEsc(input), `esc drift on ${JSON.stringify(input)}`);
+    assert.equal(pageAttr(input), libAttr(input), `attr drift on ${JSON.stringify(input)}`);
   }
 });
 
