@@ -476,6 +476,7 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const attr = (s) => esc(s).replace(/\r/g, "&#13;");
 // ---- markdown BEGIN ----
 // Minimal markdown (issue #9, fork). Keep in sync with markdown.mjs.
 // Escape first, then inline code, bold, italic, and safe links only.
@@ -1047,7 +1048,7 @@ function renderMain() {
   const s = local.staged[q.id] || {}; const lk = locked(); const d = local.drafts[q.id] || {};
   const rec = q.rec || {};
   const crumb = [`${esc(q.id).toUpperCase()} · round ${esc(q.round)}`];
-  crumb.push(q.deps && q.deps.length ? `<span>after ${q.deps.map((x) => `<a href="#" data-go="${esc(x)}">${esc(x).toUpperCase()}</a>`).join(", ")}</span>` : `<span>root</span>`);
+  crumb.push(q.deps && q.deps.length ? `<span>after ${q.deps.map((x) => `<a href="#" data-go="${attr(x)}">${esc(x).toUpperCase()}</a>`).join(", ")}</span>` : `<span>root</span>`);
   if (q.updated) crumb.push(`<span class="upd">recommendation updated</span>`);
   if (q.status === "deferred") crumb.push(`<span>deferred</span>`);
   if (q.status === "reopened") crumb.push(`<span>reopened</span>`);
@@ -1060,7 +1061,7 @@ function renderMain() {
     // A multi question shows one set at a time: the staged set, else the one in flight, else the recorded one.
     const shadow = isMulti(q) && (s.answer || pendAnswer);
     const isRec = recKeys(q).includes(o.k), chosen = !shadow && keysOf(q.answer).includes(o.k), staged = keysOf(s.answer).includes(o.k), pending = !staged && !(isMulti(q) && s.answer) && keysOf(pendAnswer).includes(o.k);
-    return `<li class="opt${isRec ? (yours ? " lean" : " rec") : ""}${chosen ? " chosen" : ""}${staged ? " staged" : ""}${pending ? " pending" : ""}" data-opt="${esc(o.k)}"><span class="k">${esc(o.k)}</span><span>${isRec ? `<div class="tag">${yours ? "My lean" : "Recommended"}</div>` : ""}${md(o.text)}${yours ? "" : chipRow(o)}</span>${pending ? `<span class="check pending"><span class="spin"></span></span>` : `<span class="check">${CHECK}</span>`}</li>`;
+    return `<li class="opt${isRec ? (yours ? " lean" : " rec") : ""}${chosen ? " chosen" : ""}${staged ? " staged" : ""}${pending ? " pending" : ""}" data-opt="${attr(o.k)}"><span class="k">${esc(o.k)}</span><span>${isRec ? `<div class="tag">${yours ? "My lean" : "Recommended"}</div>` : ""}${md(o.text)}${yours ? "" : chipRow(o)}</span>${pending ? `<span class="check pending"><span class="spin"></span></span>` : `<span class="check">${CHECK}</span>`}</li>`;
   }).join("") + (q.status === "answered" && q.answer && q.answer.kind === "text" && q.answer.text
     ? `<li class="opt chosen text-answer"><span class="k"></span><span><div class="tag">Your answer</div>${rich(q.answer.text)}</span><span class="check">${CHECK}</span></li>` : "")
     + (pendAnswer && pendAnswer.kind === "text" && pendAnswer.text
@@ -1091,7 +1092,7 @@ function renderMain() {
       ${pill}
       <div class="title-row"><h2 tabindex="-1">${esc(q.title)}</h2>${exploreBtn}</div>
       <p class="body">${md(q.body)}</p>
-      ${(q.figures || []).length && hasVisual() ? `<div class="figs"><span>Look at:</span>${q.figures.map((f) => `<button type="button" data-fig="${esc(f)}" title="Show this in the visual">${esc(f)} →</button>`).join("")}</div>` : ""}
+      ${(q.figures || []).length && hasVisual() ? `<div class="figs"><span>Look at:</span>${q.figures.map((f) => `<button type="button" data-fig="${attr(f)}" title="Show this in the visual">${esc(f)} →</button>`).join("")}</div>` : ""}
       ${opts && isMulti(q) ? `<p class="multi-hint">Pick one or more</p>` : ""}
       ${opts ? `<ul class="opts">${opts}</ul>` : ""}
       ${why}${stagedLine}${controls}
@@ -1281,7 +1282,7 @@ addEventListener("message", (e) => {
   if (e.source !== $("visual-frame").contentWindow || !d || typeof d !== "object") return;
   if (d.type === "grill-feedback" && typeof d.text === "string" && d.text.trim() && d.text.length <= 4000 && !locked()) {
     local.vfeedback.push(d.text.trim()); commit();
-  } else if (d.type === "grill-open-question" && typeof d.id === "string" && d.id.length <= 200 && byId(d.id)) {
+  } else if (d.type === "grill-open-question" && typeof d.id === "string" && byId(d.id)) {
     openQuestion(d.id);
   } else if (d.type === "grill-key" && typeof d.key === "string") {
     // a shortcut pressed while focus was inside the visual: keys there never reach this page

@@ -11,6 +11,12 @@ export function esc(s) {
   })[c]);
 }
 
+// For attribute values that are read back (a figure label, a question id): the HTML parser turns a
+// raw CR there into LF, so it is written as &#13;. Text keeps esc, where a bare CR still breaks a line.
+export function attr(s) {
+  return esc(s).replace(/\r/g, "&#13;");
+}
+
 function formatInline(text) {
   return text
     .replace(/\*\*(?!\s)([^*]+?)(?<!\s)\*\*/g, (_, b) => `<strong>${b}</strong>`)
