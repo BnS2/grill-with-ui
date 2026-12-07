@@ -2,7 +2,12 @@
 // Seam: pure md(text) -> safe HTML. No DOM, no server.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { md } from "../markdown.mjs";
+import { md, esc } from "../markdown.mjs";
+
+test("esc writes a CR as &#13;, so a figure label keeps it inside an attribute", () => {
+  assert.equal(esc("B4 ·\rx"), "B4 ·&#13;x");
+  assert.equal(md("a\r\nb"), "a&#13;\nb");
+});
 
 test("backticks render as code and HTML is escaped", () => {
   assert.equal(md("Use `code` here"), "Use <code>code</code> here");

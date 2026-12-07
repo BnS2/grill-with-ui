@@ -475,7 +475,7 @@
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const esc = (s) => String(s ?? "").replace(/[&<>"'\r]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "\r": "&#13;" }[c]));
 // ---- markdown BEGIN ----
 // Minimal markdown (issue #9, fork). Keep in sync with markdown.mjs.
 // Escape first, then inline code, bold, italic, and safe links only.
@@ -1281,7 +1281,7 @@ addEventListener("message", (e) => {
   if (e.source !== $("visual-frame").contentWindow || !d || typeof d !== "object") return;
   if (d.type === "grill-feedback" && typeof d.text === "string" && d.text.trim() && d.text.length <= 4000 && !locked()) {
     local.vfeedback.push(d.text.trim()); commit();
-  } else if (d.type === "grill-open-question" && typeof d.id === "string" && d.id.length <= 200 && byId(d.id)) {
+  } else if (d.type === "grill-open-question" && typeof d.id === "string" && byId(d.id)) {
     openQuestion(d.id);
   } else if (d.type === "grill-key" && typeof d.key === "string") {
     // a shortcut pressed while focus was inside the visual: keys there never reach this page

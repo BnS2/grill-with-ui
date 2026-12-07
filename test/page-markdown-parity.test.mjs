@@ -74,7 +74,7 @@ test("page.html inline md matches markdown.mjs", () => {
 });
 
 test("page.html esc matches markdown.mjs esc", () => {
-  for (const input of [`<a href="x" title='y'>&amp;</a>`, "", null, undefined, 42]) {
+  for (const input of [`<a href="x" title='y'>&amp;</a>`, "a\rb\r\nc", "", null, undefined, 42]) {
     assert.equal(pageEsc(input), libEsc(input), `esc drift on ${JSON.stringify(input)}`);
   }
 });

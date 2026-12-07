@@ -353,6 +353,24 @@ try {
   await keydown(ph, { key: "v" });
   check("phone: no page errors", perr.length === 0, perr.join(" | "));
   await ctx.close();
+
+  // ---- a question id of any length (the server sets no cap) and a figure label with a CR ----
+  const longId = "q" + "x".repeat(200), crLabel = "B4 ·\rCR case";
+  state.questions.push(question(longId, crLabel));
+  writeFileSync(stateFile, JSON.stringify(state, null, 2));
+  const lp = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const lerr = []; lp.on("pageerror", (e) => lerr.push(String(e)));
+  await lp.goto(url);
+  await lp.locator(".card").waitFor();
+  await lp.frameLocator("#visual-frame").locator("body").evaluate((b, id) => parent.postMessage({ type: "grill-open-question", id }, "*"), longId);
+  await lp.waitForFunction((id) => document.querySelector(".item.selected")?.dataset.q === id, longId);
+  check("long id: a 201-character question id opens its question", (await lp.locator(".card h2").textContent()) === `Case ${longId.toUpperCase()}`);
+  check("long id: grill-staged links the CR label to that id", (await got(lp)).filter((m) => m.type === "grill-staged").pop().figures.some((f) => f.label === crLabel && f.id === longId));
+  await lp.locator(".card [data-fig]").click();
+  await lp.waitForTimeout(200);
+  check("CR label: Look at sends the label exactly, CR included", (await got(lp)).some((m) => m.type === "grill-show" && m.label === crLabel));
+  check("long id: no page errors", lerr.length === 0, lerr.join(" | "));
+  await lp.close();
 } finally {
   if (browser) await browser.close();
   child.kill();
