@@ -20,6 +20,7 @@ const { session } = JSON.parse(execFileSync(process.execPath, [server, "new", "-
 const stateFile = join(session, "state.json");
 const state = JSON.parse(readFileSync(stateFile, "utf8"));
 const long = Array.from({ length: 40 }, (_, i) => `Line ${i + 1} of a long body, so the card scrolls.`).join("\n");
+const pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const question = (id, fig) => ({ id, round: 1, deps: [], title: `Case ${id.toUpperCase()}`, body: long, options: [{ k: "A", text: "Pass" }, { k: "B", text: "Fail" }],
   rec: { option: "A", why: "It passed." }, status: "open", durable: false, updated: false, thread: [], figures: [fig] });
 state.questions = [question("q1", "B1 · First case"), question("q2", "B2 · Second case"), { ...question("q3", "B3 · Third case"), level: "skim" }];
@@ -31,7 +32,7 @@ writeFileSync(stateFile, JSON.stringify(state, null, 2));
 writeFileSync(join(session, "visual.html"), `<!doctype html><title>fixture</title><body style="margin:0">
 ${["B1 · First case", "B2 · Second case", "B3 · Third case"].map((l, i) => `<figure data-label="${l}" style="height:900px;margin:0;border-bottom:1px solid #ccc"><figcaption>${l}</figcaption><button id="open-${i + 1}" onclick="parent.postMessage({type:'grill-open-question',id:'q${i + 1}'},'*')">Back to Q${i + 1}</button></figure>`).join("")}
 <button id="open-bad" onclick="parent.postMessage({type:'grill-open-question',id:'nope'},'*')">bad</button>
-<button id="zoom-it" onclick="parent.postMessage({type:'grill-zoom',src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',label:'Board',kind:'image',at:1,of:3},'*')">zoom</button>
+<button id="zoom-it" onclick="parent.postMessage({type:'grill-zoom',src:'data:image/png;base64,${pixel}',label:'Board',kind:'image',at:1,of:3},'*')">zoom</button>
 <textarea id="ta"></textarea>
 <script>
 window.got = [];
@@ -280,6 +281,34 @@ try {
   await page.keyboard.press("Escape");
   check("wide: esc closes the full-screen view", await page.locator("#zoom").isHidden());
   await vz.click();
+
+  const q2 = page.getByRole("button", { name: /Case Q2/ });
+  const close = page.getByRole("button", { name: "Close details" });
+  const navWidth = async () => (await page.locator("nav").boundingBox()).width;
+  const listWidth = await navWidth();
+  await q2.focus();
+  await page.keyboard.press("Enter");
+  check("wide: Enter on another row switches details", await q2.getAttribute("aria-expanded") === "true"
+    && await page.locator(".card h2").textContent() === "Case Q2");
+  await page.keyboard.press("Space");
+  check("wide: activating the same row closes details and widens the list", await q2.getAttribute("aria-expanded") === "false"
+    && await page.locator("main").isHidden() && await navWidth() > listWidth);
+  await page.keyboard.press("Enter");
+  check("wide: the focused row can reopen its detail", await close.isVisible() && await navWidth() === listWidth);
+
+  await vz.click();
+  const visualWidth = async () => (await page.locator("#visual").boundingBox()).width;
+  const splitWidth = await visualWidth();
+  await close.focus();
+  await page.keyboard.press("Enter");
+  check("wide: Close details gives the visual room and returns focus to it", await page.locator("main").isHidden()
+    && await visualWidth() > splitWidth && await page.locator("#visual-frame").evaluate((el) => el === document.activeElement)
+    && (await pressed()) === "true");
+  await page.frameLocator("#visual-frame").locator("#open-2").click();
+  await close.waitFor();
+  check("wide: the same verdict link reopens the detail beside the visual", await visualWidth() === splitWidth
+    && (await body(page)).split && await headFocused(page, "Case Q2"));
+  await vz.click();
   check("wide: no page errors", errors.length === 0, errors.join(" | "));
 
   // ---- narrower desktop: no side by side ----
@@ -351,6 +380,50 @@ try {
   const phView = (await body(ph)).visualize; await keydown(ph, { key: "v" });
   check("phone: V switches views through the footer switch", (await body(ph)).visualize !== phView && await ph.locator("header #visualize").isHidden());
   await keydown(ph, { key: "v" });
+
+  await ph.frameLocator("#visual-frame").locator("#open-2").tap();
+  await ph.locator(".card h2").filter({ hasText: "Case Q2" }).waitFor();
+  await ph.locator('.opt[data-opt="B"]').tap();
+  await ph.locator("#free").fill("Draft verdict");
+  await ph.locator("#thread-in").fill("Draft discussion");
+  await ph.evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); });
+  const phoneRow = ph.getByRole("button", { name: /Case Q2/ });
+  const navHeight = async () => (await ph.locator("nav").boundingBox()).height;
+  const detailHeight = await navHeight();
+  await phoneRow.tap();
+  check("phone: tapping the selected case expands the list and keeps its staged mark", await ph.locator("main").isHidden()
+    && await ph.locator("aside").isHidden() && await navHeight() > detailHeight
+    && await phoneRow.locator(".mark.staged").isVisible());
+  state.note = "The agent updated the session.";
+  writeFileSync(stateFile, JSON.stringify(state, null, 2));
+  await ph.locator("nav .note").waitFor();
+  check("phone: an incoming state update leaves the detail closed", await ph.locator("main").isHidden()
+    && await phoneRow.getAttribute("aria-expanded") === "false");
+  await phoneRow.tap();
+  check("phone: reopening restores the staged verdict and both drafts", await ph.locator('.opt.staged[data-opt="B"]').isVisible()
+    && await ph.locator("#free").inputValue() === "Draft verdict"
+    && await ph.locator("#thread-in").inputValue() === "Draft discussion");
+  const phoneClose = ph.getByRole("button", { name: "Close details" });
+  const closeBox = await phoneClose.boundingBox();
+  let finishUpload;
+  const uploadGate = new Promise((resolve) => { finishUpload = resolve; });
+  await ph.route("**/attach", async (route) => { await uploadGate; await route.continue(); });
+  try {
+    await ph.locator('aside .att-row input[type="file"]').setInputFiles({
+      name: "evidence.png", mimeType: "image/png", buffer: Buffer.from(pixel, "base64"),
+    });
+    await ph.locator("body.uploading").waitFor();
+    await phoneClose.tap();
+    check("phone: the X is finger-sized and closes the detail back to its row", closeBox.width >= 44 && closeBox.height >= 44
+      && await ph.locator("main").isHidden() && await phoneRow.evaluate((el) => el === document.activeElement)
+      && await phoneRow.locator(".mark.staged").isVisible());
+    await ph.getByRole("button", { name: /Case Q1/ }).tap();
+  } finally { finishUpload(); }
+  await ph.waitForFunction(() => !document.body.classList.contains("uploading"));
+  check("phone: a pending upload stays with its originating case", await ph.locator("#thread-in").inputValue() === "");
+  await phoneRow.tap();
+  check("phone: reopening restores the completed attachment to the draft",
+    /^Draft discussion\n\[image: attachments\/[a-f0-9]{16}\.png\]\n$/.test(await ph.locator("#thread-in").inputValue()));
   check("phone: no page errors", perr.length === 0, perr.join(" | "));
   await ctx.close();
 
