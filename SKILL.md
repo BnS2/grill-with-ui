@@ -494,6 +494,13 @@ the server is running, **not** that the agent is listening. See [Use](README.md#
 page's listener warning and `listenerOf` in `server.mjs` for its heartbeat grace period.
 Keep the gap between waits short.
 
+**Antigravity CLI:** Start with foreground waits of `--timeout 5`. For each
+`run_command`, set `WaitMsBeforeAsync` to `10000` so the command can return
+its result before being handed off as a background task. If you get `RUNNING`,
+retrieve that same task's result before starting another wait. Stay in the same
+agent turn and immediately repeat after exit 3. A background task or a final
+reply asking the user to come back does not keep the interview listening.
+
 Keep this loop active in the current agent turn:
 
 1. On entry and on resume run `node $SKILL/server.mjs pending --session <session>` and drain
