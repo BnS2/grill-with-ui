@@ -93,8 +93,9 @@
   nav .note { margin: 8px 16px 6px; padding: 12px 14px; line-height: 1.5; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; font-size: 13px; color: var(--ink-2); }
   nav .round { padding: 16px 20px 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); display: flex; justify-content: space-between; }
   nav .round.current { color: var(--accent); }
-  .item { display: grid; grid-template-columns: 30px 1fr auto; gap: 0 8px; align-items: baseline; padding: 10px 20px; cursor: pointer; }
+  .item { display: grid; grid-template-columns: 30px 1fr auto; gap: 0 8px; align-items: baseline; width: 100%; padding: 10px 20px; border: 0; border-radius: 0; background: none; font: inherit; text-align: left; white-space: normal; }
   .item:hover { background: var(--hover); }
+  .item:focus-visible { outline-offset: -2px; }
   .item.selected { background: var(--panel); box-shadow: inset 3px 0 0 var(--accent); }
   .item .id { font-size: 12px; color: var(--ink-3); }
   .item .t { font-size: 14px; }
@@ -105,6 +106,8 @@
   .mark.answered { color: var(--ok); } .mark.open, .mark.reopened { color: var(--accent); } .mark.staged { color: var(--stage); font-weight: 600; } .mark.pending { color: var(--stage); }
   .item.updated .t::after { content: "updated"; font-size: 10px; color: var(--stage); margin-left: 6px; letter-spacing: .06em; text-transform: uppercase; }
   nav .empty { padding: 20px; font-size: 13px; color: var(--ink-3); }
+  body.list-only nav { grid-column: 1 / -1; border-right: 0; }
+  body.list-only main, body.list-only aside { display: none; }
 
   /* Visualize view: the list and card columns give way to the visual; the right panel becomes its feedback. */
   #visual { grid-row: 3; grid-column: 1 / 3; display: none; grid-template-rows: auto 1fr; min-height: 0; background: var(--panel); }
@@ -154,8 +157,10 @@
 
   main { grid-row: 3; grid-column: 2; overflow-y: auto; padding: 36px 44px 60px; background: var(--panel); }
   .card { max-width: 680px; }
+  .card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
   .crumb { font-size: 12px; color: var(--ink-3); display: flex; gap: 12px; flex-wrap: wrap; }
   .crumb a { text-decoration: none; } .crumb .upd { color: var(--stage); }
+  #close-question { flex: none; width: 44px; height: 44px; padding: 0; font-size: 24px; line-height: 1; }
   .imp { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 4px 10px; border-radius: 999px; font-size: 12px; border: 1px solid; }
   .imp b { font-weight: 600; letter-spacing: .06em; text-transform: uppercase; font-size: 11px; }
   .imp .why-l { color: var(--ink-2); }
@@ -268,8 +273,10 @@
   @media (max-width: 760px) {
     /* minmax(0, 1fr), not 1fr: a bare 1fr column grows to its widest unwrapped
        line (a long #intent), pushing every pane past the screen edge */
-    body { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; height: auto; min-height: 100vh; }
-    #banner, header, nav, main, #visual, aside, footer { grid-column: 1 / -1; grid-row: auto; }
+    body { grid-template-columns: minmax(0, 1fr); min-height: 100vh; }
+    body:not(.list-only) { grid-template-rows: none; height: auto; }
+    body:not(.list-only) :is(#banner, header, nav, main, #visual, aside, footer) { grid-column: 1 / -1; grid-row: auto; }
+    body.list-only { grid-template-rows: auto auto minmax(0, 1fr) auto; height: 100dvh; min-height: 0; }
 
     /* buttons carry white-space:nowrap; without wrapping they shove the
        status text past the right edge */
@@ -292,6 +299,7 @@
 
     /* the question list stays within reach without eating the screen */
     nav { max-height: 24vh; border-right: 0; border-bottom: 1px solid var(--rule); }
+    body.list-only nav { max-height: none; }
 
     /* panes join the page scroll instead of each scrolling on its own */
     main { overflow-y: visible; padding: 20px 16px 28px; }
@@ -545,23 +553,32 @@ async function uploadImage(blob) {
 // While any image is uploading, staging and Send wait, so no note leaves without its picture.
 let uploading = 0;
 const setUploading = (d) => { uploading += d; document.body.classList.toggle("uploading", uploading > 0); };
-// The page re-renders on every poll, so the box an upload started in may have been replaced by
-// a new one with the same id (the draft carries over): write into whichever is live now.
-const liveBox = (ta) => (ta.isConnected ? ta : (ta.id && document.getElementById(ta.id)) || null);
 function insertRef(ta, ref) {
-  ta = liveBox(ta); if (!ta) return false;
   const at = ta.selectionStart ?? ta.value.length, before = ta.value.slice(0, at), after = ta.value.slice(at);
   const piece = (before && !before.endsWith("\n") ? "\n" : "") + `[image: ${ref}]` + (after.startsWith("\n") ? "" : "\n");
   ta.value = before + piece + after; ta.selectionStart = ta.selectionEnd = (before + piece).length;
   ta.dispatchEvent(new Event("input", { bubbles: true })); refreshAttRow(ta);
-  return true;
 }
 async function attachFiles(ta, files) {
+  const feedback = ta.id === "feedback-in";
+  const draftId = feedback ? "__visual" : selected;
+  const key = ta.id === "free" ? "free" : "thread";
+  // A redraw can replace the box, and a close or switch can leave only the saved draft.
+  const liveBox = () => (feedback || selected === draftId) ? $(ta.id) : null;
   const imgs = [...files].filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name || ""));
   for (const f of imgs) {
-    const say = (cls, text) => { const live = liveBox(ta); if (live) { const n = attRow(live).querySelector(".note"); n.className = cls; n.textContent = text; } };
+    const say = (cls, text) => { const live = liveBox(); if (live) { const n = attRow(live).querySelector(".note"); n.className = cls; n.textContent = text; } };
     say("note", "Uploading image…"); setUploading(1);
-    try { const ref = await uploadImage(f); if (insertRef(ta, ref)) say("note", ""); else say("note err", "Image not added: its comment box closed while it uploaded."); }
+    try {
+      const ref = await uploadImage(f), live = liveBox();
+      if (live) { insertRef(live, ref); say("note", ""); }
+      else {
+        const draft = (local.drafts[draftId] ||= {});
+        const text = draft[key] || "";
+        draft[key] = text + (text && !text.endsWith("\n") ? "\n" : "") + `[image: ${ref}]\n`;
+        save(); renderFooter();
+      }
+    }
     catch (e) { say("note err", "Image not added: " + e.message); }
     finally { setUploading(-1); }
   }
@@ -598,7 +615,8 @@ document.addEventListener("drop", (e) => {
   e.preventDefault(); e.target.classList.remove("drop"); attachFiles(e.target, e.dataTransfer.files);
 });
 
-let S = null, raw = null, selected = null, storeKey = null;
+let S = null, raw = null, storeKey = null;
+let selected; // undefined picks a default when available; null means the user closed the detail.
 let lastOk = Date.now(), gone = false, confirmFinish = false, intentOpen = false;
 // GET /listener: has an agent shown a sign of life lately? null until known, and an unknown
 // listener counts as listening, so the page never warns on a guess.
@@ -650,7 +668,7 @@ const activeView = () => (local.view === "visualize" && hasVisual() ? "visualize
 const wideMQ = matchMedia("(min-width: 1100px)");
 // The setting (local.split, on unless turned off) is kept apart from the view: it only shapes the visual view.
 const splitOn = () => local.split !== false;
-const isSplit = () => activeView() === "visualize" && splitOn() && wideMQ.matches;
+const isSplit = () => selected !== null && activeView() === "visualize" && splitOn() && wideMQ.matches;
 // The right panel shows the visual's feedback in the visual view, unless side by side was set to the discussion.
 const panelIsVisual = () => activeView() === "visualize" && !(isSplit() && local.panel === "question");
 // A multi question takes a set of options: rec.options and answer.options. A single one
@@ -686,9 +704,9 @@ function onState() {
   const still = local.pending.filter((p) => p.seq > handled);
   if (still.length !== local.pending.length) {
     local.pending = still; save();
-    if (!still.length) { const cur = byId(selected); if (!cur || !isOpen(cur)) selected = (firstOpen() || {}).id || selected; }
+    if (!still.length && selected !== null) { const cur = byId(selected); if (!cur || !isOpen(cur)) selected = (firstOpen() || {}).id || selected; }
   }
-  if (!selected || !byId(selected)) selected = (firstOpen() || {}).id || null;
+  if (selected !== null && !byId(selected)) selected = firstOpen()?.id;
   render();
   if (locked() !== sentLocked || JSON.stringify(figureLinks()) !== sentFigures) syncVisual();
 }
@@ -763,6 +781,14 @@ function openQuestion(id) {
   const h = document.querySelector(".card h2"); if (h) h.focus({ preventScroll: true });
   const main = $("main"); main.classList.add("flash");
   clearTimeout(flashTimer); flashTimer = setTimeout(() => main.classList.remove("flash"), 2000);
+}
+const questionRow = (id) => $("nav").querySelector(`.item[data-q="${CSS.escape(id)}"]`);
+function closeQuestion() {
+  const id = selected;
+  selected = null;
+  $("main").classList.remove("flash");
+  render();
+  (activeView() === "visualize" ? $("visual-frame") : questionRow(id))?.focus();
 }
 // The footer grows when a note is staged and the header when it unfolds; keep the visual's
 // height in step without moving the page.
@@ -892,17 +918,21 @@ async function explore(id) {
 
 // ---- rendering ----
 function render() { const y = scrollY;
-  withThreadScroll(() => withInputs(() => { const b = document.body.classList; b.toggle("visualize", activeView() === "visualize"); b.toggle("split", isSplit()); b.toggle("has-visual", hasVisual());
+  withThreadScroll(() => withFocus(() => { const b = document.body.classList; const vis = activeView() === "visualize";
+    b.toggle("visualize", vis); b.toggle("split", isSplit()); b.toggle("has-visual", hasVisual()); b.toggle("list-only", !vis && selected === null);
     renderBanner(); renderHeader(); renderNav(); renderMain(); renderVisual(); renderAside(); renderFooter(); }));
   const changed = activeView() !== shownView;
   if (changed && shownView && narrow()) viewScroll[shownView] = y;
   if (changed) shownView = activeView();
   if (changed || jump) { settling = true; requestAnimationFrame(settleView); } }
 function tick() { renderStatus(); renderSend(); }
-function withInputs(fn) {
+function withFocus(fn) {
   const act = document.activeElement; const keep = act && act.tagName === "TEXTAREA" ? { id: act.id, s: act.selectionStart, e: act.selectionEnd } : null;
+  const row = act?.closest("#nav .item");
   fn();
   if (keep) { const el = $(keep.id); if (el) { el.focus(); try { el.setSelectionRange(keep.s, keep.e); } catch {} } }
+  else if (row) questionRow(row.dataset.q)?.focus({ preventScroll: true });
+  else if (act?.id === "close-question") $("close-question")?.focus({ preventScroll: true });
 }
 // Every render replaces the discussion panel with a fresh element, and a fresh element starts
 // at scrollTop 0: a send, or the agent's reply landing, used to throw you back to the top of a
@@ -1026,9 +1056,12 @@ function renderNav() {
     h.innerHTML = `<span>Round ${r}${r === cur ? " · current" : ""}</span><span>${list.length}</span>`; nav.appendChild(h);
     for (const q of list) {
       const s = local.staged[q.id];
-      const el = document.createElement("div");
+      const el = document.createElement("button");
+      el.type = "button";
       el.className = "item" + (q.id === selected ? " selected" : "") + (q.updated ? " updated" : "");
       el.dataset.q = q.id;
+      el.setAttribute("aria-expanded", String(q.id === selected));
+      el.setAttribute("aria-controls", "main");
       const lv = levelOf(q);
       if (lv) el.title = LEVEL_NAMES[lv] + (q.levelReason ? " · " + q.levelReason : "");
       const word = lv === "careful" || lv === "yours" ? `<span class="sword lvc-${lv}${q.status === "answered" ? " done" : ""}">${LEVEL_NAMES[lv]}</span>` : "";
@@ -1036,11 +1069,20 @@ function renderNav() {
         : pendingActions(q.id).some((a) => a.type !== "explore") ? `<span class="mark pending"><span class="spin"></span>sent</span>`
         : `<span class="mark ${esc(q.status)}">${q.status === "answered" ? CHECK + esc(keyLabel(q.answer) || "text") : esc(q.status)}</span>`;
       el.innerHTML = `<span class="id">${esc(q.id).toUpperCase()}</span><span class="t">${esc(q.title)}</span>${mark}${word}`;
-      el.onclick = () => { selected = q.id; render(); };
+      el.onclick = () => { if (q.id === selected) return closeQuestion(); selected = q.id; render(); };
       nav.appendChild(el);
     }
   }
-  const sel = nav.querySelector(".item.selected"); if (sel) sel.scrollIntoView({ block: "nearest" });
+  const sel = nav.querySelector(".item.selected");
+  if (!sel) return;
+  sel.scrollIntoView({ block: "nearest" });
+  if (narrow() && nav.scrollHeight > nav.clientHeight) {
+    const row = sel.getBoundingClientRect(), listTop = nav.getBoundingClientRect().top;
+    const below = listTop + nav.clientHeight - row.bottom;
+    // Round down the limit so the gap cannot clip the top of a tall row.
+    const extra = Math.min(12 - below, Math.floor(row.top - listTop));
+    if (extra > 0) nav.scrollTop += extra;
+  }
 }
 function renderMain() {
   const main = $("main"); const q = byId(selected);
@@ -1088,7 +1130,7 @@ function renderMain() {
     ? `<button id="explore" type="button"${exploring || gate.disabled ? " disabled" : ""}${gate.disabled && gate.why ? ` title="${esc(gate.why)}"` : ""}>${exploring ? `<span class="spin"></span> Exploring…` : q.explore ? "Explore again" : "Explore deeper"}</button>` : "";
   const picked = (q.status === "answered" && q.answer) || !!s.answer || !!pendAnswer;
   main.innerHTML = `<article class="card${lk ? " locked" : ""}${picked ? " picked" : ""}">
-      <div class="crumb">${crumb.join("")}</div>
+      <div class="card-top"><div class="crumb">${crumb.join("")}</div><button type="button" id="close-question" aria-label="Close details">×</button></div>
       ${pill}
       <div class="title-row"><h2 tabindex="-1">${esc(q.title)}</h2>${exploreBtn}</div>
       <p class="body">${md(q.body)}</p>
@@ -1097,6 +1139,7 @@ function renderMain() {
       ${opts ? `<ul class="opts">${opts}</ul>` : ""}
       ${why}${stagedLine}${controls}
     </article>`;
+  $("close-question").onclick = closeQuestion;
   main.querySelectorAll("[data-go]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); if (byId(a.dataset.go)) { selected = a.dataset.go; render(); } }));
   main.querySelectorAll("[data-fig]").forEach((b) => (b.onclick = () => showFigure(b.dataset.fig)));
   if (lk) return;

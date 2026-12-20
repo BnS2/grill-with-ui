@@ -629,7 +629,6 @@ try {
   await page.locator("h1").click();
   check("levels: a click elsewhere closes the popover", !(await page.locator("#levels").isVisible()));
 
-  await page.locator('.item[data-q="q9"]').click();
   check("levels: the card's pill names the level and the reason", await page.locator(".card .imp.careful").count() === 1
     && (await page.locator(".imp b").textContent()) === "Decide carefully" && (await page.locator(".imp .why-l").textContent()) === "high stakes, close call");
   const chipsOf = (k) => page.locator(`.opt[data-opt="${k}"] .chips .chip`);
@@ -682,18 +681,18 @@ try {
     cr = await readable([sel, "color"], [sel, "backgroundColor"], 4.5);
     check(`dark mode: ${name} text is readable in both themes`, cr.ok, cr.extra);
   }
-  for (const [id, level] of [["q9", "careful"], ["q10", "yours"], ["q8", "check"], ["q7", "skim"]]) {
+  for (const [id, level] of [["q10", "yours"], ["q8", "check"], ["q7", "skim"], ["q9", "careful"]]) {
     await page.locator(`.item[data-q="${id}"]`).click();
     for (const text of ["b", ".why-l"]) {
       cr = await readable([`.imp.${level} ${text}`, "color"], [`.imp.${level}`, "backgroundColor"], 4.5);
       check(`levels: ${level} pill ${text} is readable in both themes`, cr.ok, cr.extra);
     }
   }
-  await page.locator('.item[data-q="q9"]').click();
   if (evidence) {
     await page.emulateMedia({ colorScheme: "dark" }); await capture("levels-careful-dark.png");
     await page.locator('.item[data-q="q10"]').click(); await capture("levels-yours-dark.png");
     await page.emulateMedia({ colorScheme: "light" });
+    await page.locator('.item[data-q="q9"]').click();
   }
 
   // Complete the real user path: chips and My lean → Send → agent patch → reload.
@@ -704,7 +703,6 @@ try {
     env, encoding: "utf8", input: JSON.stringify(patch),
   });
   patchState({ questions: [{ id: taste.id, options: taste.options.map(({ ratings, ...option }) => option) }] });
-  await page.locator('.item[data-q="q9"]').click();
   await page.locator('.opt.rec .chip').first().click();
   await page.locator('.item[data-q="q10"]').click();
   await page.locator('.opt.lean').click();
@@ -815,7 +813,6 @@ else {
     await lp.locator("#visual-frame").waitFor({ state: "visible" });
     check("lan: the visual iframe loads through the token gate", (await lp.frameLocator("#visual-frame").locator("#lan-visual").textContent()) === "LAN visual");
     await lp.locator("#visualize").click();
-    await lp.locator(".item", { hasText: "Q3" }).click();
     await lp.locator(".opt.rec").click();
     await lp.locator("#thread-in").fill("Typed over the LAN");
     await lp.locator("#send").click();
