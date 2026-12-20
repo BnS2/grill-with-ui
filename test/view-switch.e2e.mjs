@@ -167,7 +167,7 @@ try {
   await page.waitForTimeout(100);
   check("wide: back on the visual, it is where it was left", Math.abs((await frameY(page)) - 1000) <= 2);
   await page.frameLocator("#visual-frame").locator("#open-1").click();
-  await page.waitForFunction(() => !document.body.classList.contains("visualize"));
+  await page.waitForFunction(() => !document.body.classList.contains("visualize") && document.querySelector("main").scrollTop === 0);
   check("wide: with the visual alone, open-question goes to the questions on that card", (await page.locator(".item.selected").getAttribute("data-q")) === "q1" && (await page.locator("main").evaluate((m) => m.scrollTop)) === 0);
   check("wide: in the questions view, focus moves to the opened question's heading", await headFocused(page, "Case Q1"));
   await page.locator("#terms-toggle").focus(); await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
@@ -424,6 +424,17 @@ try {
   await phoneRow.tap();
   check("phone: reopening restores the completed attachment to the draft",
     /^Draft discussion\n\[image: attachments\/[a-f0-9]{16}\.png\]\n$/.test(await ph.locator("#thread-in").inputValue()));
+  const lastRow = ph.getByRole("button", { name: /Case Q3/ });
+  const lastRowHasRoom = () => lastRow.evaluate((row) => {
+    const box = row.getBoundingClientRect(), list = row.closest("nav").getBoundingClientRect();
+    return row.getAttribute("aria-expanded") === "true" && box.top >= list.top && list.bottom - box.bottom >= 12;
+  });
+  await phoneClose.tap();
+  await lastRow.tap();
+  check("phone: opening the last case from the list keeps the full row clear of the detail", await lastRowHasRoom());
+  await phoneRow.tap();
+  await lastRow.tap();
+  check("phone: switching to the last case also leaves room below the selected row", await lastRowHasRoom());
   check("phone: no page errors", perr.length === 0, perr.join(" | "));
   await ctx.close();
 

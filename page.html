@@ -1073,7 +1073,16 @@ function renderNav() {
       nav.appendChild(el);
     }
   }
-  const sel = nav.querySelector(".item.selected"); if (sel) sel.scrollIntoView({ block: "nearest" });
+  const sel = nav.querySelector(".item.selected");
+  if (!sel) return;
+  sel.scrollIntoView({ block: "nearest" });
+  if (narrow() && nav.scrollHeight > nav.clientHeight) {
+    const row = sel.getBoundingClientRect(), listTop = nav.getBoundingClientRect().top;
+    const below = listTop + nav.clientHeight - row.bottom;
+    // Round down the limit so the gap cannot clip the top of a tall row.
+    const extra = Math.min(12 - below, Math.floor(row.top - listTop));
+    if (extra > 0) nav.scrollTop += extra;
+  }
 }
 function renderMain() {
   const main = $("main"); const q = byId(selected);
