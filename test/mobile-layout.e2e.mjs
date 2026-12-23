@@ -4,7 +4,7 @@
 // icon, "Picture coming", and Finish opens a summary first.
 // Chromium phone emulation only; this is not real iPhone Safari.
 // PLAYWRIGHT_PKG=/path/to/@playwright/test/index.mjs node test/mobile-layout.e2e.mjs
-// Optional GRILL_EVIDENCE_DIR saves screenshots.
+// Optional GRILL_EVIDENCE_DIR saves screenshots; GRILL_SIZE=390x844 runs one size, so sizes can run side by side.
 import { spawn, execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,6 +20,7 @@ const cli = (args, input) => execFileSync(process.execPath, [server, ...args], {
 const results = [];
 const check = (name, ok, extra = "") => { results.push({ name, ok: !!ok }); if (!ok) console.log("FAIL", name, extra); };
 
+const intent = "Try the grill page on a phone, with an intent that is too long for one line of a narrow screen.";
 const para = "A body long enough that the card scrolls on a phone. ".repeat(6);
 const ratings = { ux: "good", correct: "good", risk: "mixed", cost: "poor" };
 const question = (id, extra = {}) => ({ id, round: 1, title: `Question ${id.toUpperCase()}`, body: para,
@@ -39,7 +40,7 @@ window.zoom = (w, h, at = 1, of = 3) => { const c = document.createElement("canv
 addEventListener("message", (e) => { if (e.data.type === "grill-zoom-step") { const at = (window.at || 1) + e.data.dir; if (at < 1 || at > 3) return; window.at = at; window.zoom(1440, 900, at); } });
 </script></body>`;
 
-const { session } = JSON.parse(cli(["new", "--topic", "Mobile layout"]));
+const { session } = JSON.parse(cli(["new", "--topic", "Mobile layout", "--intent", intent]));
 const patch = (p) => cli(["patch", "--session", session], JSON.stringify(p));
 const events = () => readFileSync(join(session, "events.jsonl"), "utf8").trim().split("\n").filter(Boolean).map(JSON.parse);
 writeFileSync(join(session, "visual.html"), visualHtml);
@@ -51,8 +52,23 @@ try {
     child.stdout.on("data", (c) => { out += c; const line = out.split("\n").find((s) => s.includes('"type":"ready"')); if (line) { clearTimeout(t); resolve(JSON.parse(line).url); } });
   });
   browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
-  for (const [width, height] of [[390, 844], [390, 700], [360, 780], [1280, 800]]) {
+  const sizes = [[390, 844], [390, 700], [360, 780], [1280, 800]].filter((s) => !process.env.GRILL_SIZE || process.env.GRILL_SIZE === s.join("x"));
+  if (!sizes.length) throw new Error("GRILL_SIZE matches no size");
+  for (const [width, height] of sizes) {
     const phone = width < 761, at = `${width}x${height}:`;
+    // Every text box on a phone: as wide as its pane, with one row joined to its bottom, Add image left and the action right.
+    const composer = async (id) => {
+      const g = await page.locator("#" + id).evaluate((ta) => {
+        const c = ta.closest(".composer"), r = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, r: b.right, y: b.top, b: b.bottom }; };
+        const pane = r(c.parentElement), style = getComputedStyle(c.parentElement);
+        return { ta: r(ta), box: r(c), add: r(c.querySelector(".add-image")), acts: [...c.querySelectorAll("button:not(.add-image)")].map(r), left: pane.x + parseFloat(style.paddingLeft), right: pane.r - parseFloat(style.paddingRight) };
+      });
+      const ok = Math.abs(g.box.x - g.left) <= 1 && Math.abs(g.box.r - g.right) <= 1 && g.ta.x - g.box.x <= 1.5 && g.box.r - g.ta.r <= 1.5
+        && g.add.y >= g.ta.b - 1 && g.add.x - g.box.x <= 8 && g.box.b - g.add.b <= 8
+        && g.acts.every((a) => Math.abs(a.y - g.add.y) <= 1 && Math.abs(a.b - g.add.b) <= 1 && a.x >= g.add.r && a.r <= g.box.r) && (!g.acts.length || g.box.r - g.acts.at(-1).r <= 8);
+      check(`${at} #${id} is one full-width box with its buttons in a row joined below`, ok, JSON.stringify(g));
+    };
+
     // every width starts from the same recorded state
     patch({ agent: { status: "waiting", handled: events().length }, note: null, summary: null, finished: null, visual: null, questions: [] });
     const st = JSON.parse(readFileSync(join(session, "state.json"), "utf8")); st.questions = []; st.created = new Date().toISOString();
@@ -122,7 +138,7 @@ try {
       check(`${at} the agent's note stays in reach above the question, two lines at most until tapped`, (await page.locator("#agent-note").boundingBox()).height < 64 && (await page.locator("#agent-note").textContent()).startsWith("The agent wrote a note"));
       await page.evaluate(() => scrollTo(0, 260)); await settle();
       const b = await toList.boundingBox();
-      check(`${at} Questions stays on screen while reading, finger-sized, and says where you are`, b.y >= 0 && b.y < 60 && b.height >= 40 && (await toList.innerText()).replace(/\s+/g, " ").trim() === "Questions Q1 of 6", JSON.stringify([b, await toList.innerText()]));
+      check(`${at} Questions stays on screen while reading, finger-sized, and says where you are`, b.y >= 0 && b.y < 60 && b.height >= 40 && (await toList.innerText()).replace(/\s+/g, " ").trim() === "Questions · Q1 of 6", JSON.stringify([b, await toList.innerText()]));
       await toList.tap(); await settle();
       check(`${at} it opens the list alone, over the whole screen, marking where you were`, await page.locator("main").isHidden() && await page.locator("aside").isHidden() && await toList.isHidden() && await page.locator('.item[aria-current="true"]').getAttribute("data-q") === "q1" && (await boxes()).length === 0
         && (await page.locator("nav").boundingBox()).width === width);
@@ -133,6 +149,29 @@ try {
       await toList.tap(); await settle(); await row("q6").tap(); await settle();
       check(`${at} another row opens that question at its top`, (await page.locator(".card h2").textContent()) === "Question Q6" && Math.abs(await page.evaluate(() => document.getElementById("main").getBoundingClientRect().top - document.querySelector("header").offsetHeight)) <= 1);
       await toList.tap(); await settle(); await row("q1").tap(); await settle();
+
+      // ---- the header, its menu and the text boxes ----
+      const box = (sel) => page.locator(sel).boundingBox(), near = (a, b, by = 1) => Math.abs(a - b) <= by;
+      const shownIn = (sel) => page.locator(sel).evaluate((h) => [...h.children].filter((e) => e.getClientRects().length && e.id !== "progress").map((e) => e.id || e.className || e.tagName));
+      const bar = { list: await box("#to-list"), finish: await box("#finish"), more: await box("#hdr-more"), state: await box("header .status"), head: await box("header") };
+      check(`${at} the header is one row of equal, aligned controls`, (await shownIn("header")).sort().join() === "finish,hdr-more,status,to-list" && [bar.finish, bar.more].every((b) => near(b.y, bar.list.y) && near(b.height, bar.list.height)) && bar.head.height <= 64 && near(bar.list.x, 16) && near(bar.more.x + bar.more.width, width - 16), JSON.stringify([await shownIn("header"), bar]));
+      const short = page.locator("#agent-short");
+      check(`${at} the agent's state is in words, inside the Questions button`, await short.isVisible() && /^(Waiting for you|Not listening)$/.test(await short.textContent()) && bar.state.y > bar.list.y && bar.state.y + bar.state.height <= bar.list.y + bar.list.height, await short.textContent());
+      const headBefore = await page.evaluate(() => document.getElementById("main").getBoundingClientRect().top);
+      await page.locator("#hdr-more").tap(); await settle();
+      const rows = await page.evaluate(() => ["levels-toggle", "terms-toggle", "visualize", "subagent-opt", "theme-toggle"].map((id) => document.getElementById(id)).filter((e) => !e.hidden).map((e) => { const r = e.getBoundingClientRect(); return { id: e.id, x: r.x, w: r.width, h: r.height, y: r.y, state: e.dataset.state, text: e.innerText.trim() }; }));
+      check(`${at} the menu lists every control as a labelled full-width row with its state`, rows.length >= 4 && rows.every((r, i) => near(r.x, 16) && near(r.w, width - 32) && r.h >= 44 && r.state && r.text && (!i || r.y > rows[i - 1].y)), JSON.stringify(rows));
+      check(`${at} the menu shows the intent and the note in full, and no second Finish`, await page.evaluate(() => ["intent", "menu-note"].every((id) => { const e = document.getElementById(id); return e.getClientRects().length && e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight + 1; })) && (await page.locator("#intent").textContent()) === intent && await page.locator("#finish").isHidden());
+      check(`${at} opening the menu does not move the page under it`, near(await page.evaluate(() => document.getElementById("main").getBoundingClientRect().top), headBefore));
+      await shot("menu");
+      await page.locator("#use-subagent").tap(); const off = await page.locator("#subagent-opt").getAttribute("data-state"); await page.locator("#use-subagent").tap();
+      check(`${at} Use subagent says Off and On`, off === "Off" && await page.locator("#subagent-opt").getAttribute("data-state") === "On");
+      await page.locator("#terms-toggle").tap();
+      check(`${at} Terms unfolds under its own row`, await page.locator("#terms").isVisible() && await page.locator("#terms-toggle").getAttribute("aria-expanded") === "true" && (await box("#terms")).y >= rows[0].y + rows[0].h - 1 && (await box("#terms")).y + (await box("#terms")).height <= (await box("#subagent-opt")).y + 1);
+      await page.locator("#hdr-more").tap(); await settle();
+      const chips = await page.locator(".opt").first().locator(".chip").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.x), Math.round(r.y), Math.round(r.width)]; }));
+      check(`${at} four ratings sit in two even columns`, chips.length === 4 && chips[0][0] === chips[2][0] && chips[1][0] === chips[3][0] && chips[0][1] === chips[1][1] && chips[2][1] === chips[3][1] && new Set(chips.map((c) => c[2])).size === 1, JSON.stringify(chips));
+      for (const id of ["free", "thread-in"]) await composer(id);
     } else {
     await press(row("q1"));
     check(`${at} clicking the open question does nothing`, await page.locator("main .card").isVisible() && await row("q1").getAttribute("aria-expanded") === "true");
@@ -176,7 +215,7 @@ try {
     await state(() => document.getElementById("visual-frame").getAttribute("src").includes("v=2"));
     check(`${at} a redrawn visual comes back on the same picture`, await near(1800));
     if (phone) { // the comment box is a screenful below the picture
-      await page.locator("#to-comment").tap(); await settle();
+      await page.locator("#to-comment").tap(); await settle(); await composer("thread-in");
       const b = await page.locator("#thread-in").boundingBox(), ask = await page.locator("#stage-answer").boundingBox(), foot = await page.locator("footer").boundingBox();
       check(`${at} Comment goes straight to the box, with both buttons above the footer`, b.y >= 0 && ask.y + ask.height <= foot.y && await page.evaluate(() => document.activeElement.id) === "thread-in", JSON.stringify(b));
     } else {
@@ -315,6 +354,7 @@ try {
     await page.locator("#summary-in").fill("Where does the old list go?");
     check(`${at} with a comment it sends the comment back instead`, (await page.locator("#finish-yes").textContent()) === "Send comments, ask me more");
     await shot("summary-comment");
+    if (phone) await composer("summary-in");
     await press(page.locator("#finish-no")); await press(page.locator("#finish"));
     check(`${at} Back keeps the comment`, (await page.locator("#summary-in").inputValue()) === "Where does the old list go?");
     await press(page.locator("#finish-yes")); await page.locator("#summary").waitFor({ state: "hidden" });

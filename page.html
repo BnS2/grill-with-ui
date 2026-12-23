@@ -41,7 +41,8 @@
   #banner.show { display: block; } #banner.done { background: var(--ok-soft); color: var(--ok); }
 
   header { grid-row: 2; grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 14px 28px; border-bottom: 1px solid var(--rule); background: var(--panel); position: relative; }
-  #hdr-more, #to-list, #agent-note, .nav-top .n { display: none; }
+  #hdr-more, #to-list, #agent-note, #menu-note, #menu-scrim, #agent-short, #theme-toggle .lbl, .nav-top .n { display: none; }
+  .composer { display: contents; } /* a box of its own only on a phone */
   header h1 { font-family: var(--serif); font-weight: 500; font-size: 20px; margin: 0; }
   header .path { color: var(--ink-3); font-size: 13px; }
   #intent { display: none; flex-basis: 100%; order: 10; font-size: 14px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -313,36 +314,51 @@
     body:not(.list-only) nav { display: none; }
     .nav-top { top: var(--head, 56px); padding: 12px 20px; font-size: 14px; } .nav-top .n { display: inline; } #list-only { display: none; }
     .item { min-height: 48px; align-items: center; }
-    /* Questions takes the title's place while a question is on screen; ⋯ still shows the title */
-    body:not(.visualize, .list-only) header:not(.open) #to-list:not([hidden]) { display: flex; flex: 1 1 auto; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 10px; min-height: 40px; text-align: left; }
-    body:not(.visualize, .list-only) header:not(.open) #to-list:not([hidden]) ~ h1 { display: none; }
-    #to-list span { min-width: 0; } #to-list b, #to-list small { display: block; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
-    #to-list b { font-size: 13px; font-weight: 600; } #to-list small { font-size: 12px; color: var(--ink-2); } #to-list svg { flex: none; }
-    body:not(.has-visual) #to-list svg { display: none; }
     /* the agent's note is two lines above the question, and all of it on a tap or in the list */
     body:not(.visualize, .list-only) #agent-note:not([hidden]) { display: block; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; padding: 10px 16px; background: var(--bg); color: var(--ink-2); font-size: 13px; font-weight: 400; line-height: 1.45; text-align: left; white-space: normal; }
     #agent-note span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
     #agent-note[aria-expanded="true"] span { display: block; }
 
-    /* buttons carry white-space:nowrap; without wrapping they shove the
-       status text past the right edge */
-    header { flex-wrap: wrap; gap: 8px 10px; padding: 12px 16px; }
-    header h1 { font-size: 17px; flex-basis: 100%; }
-    /* Folded (the default on phones): one row of title, Visual/Questions, status dot and ⋯.
-       ⋯ unfolds Levels, Terms, Use subagent, theme and the intent. */
-    #hdr-more { display: inline-flex; align-items: center; justify-content: center; order: 2; min-width: 40px; font-size: 18px; line-height: 1; padding: 4px 10px; }
-    header { position: sticky; top: 0; z-index: 5; }
-    header:not(.open) { flex-wrap: nowrap; padding: 8px 12px; gap: 8px; }
-    header:not(.open) h1 { flex: 1 1 auto; min-width: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    header:not(.open) #visualize { order: 1; }
-    header:not(.open) #finish { order: 1; }
-    header:not(.open) .status { order: 1; } header:not(.open) #agent-status { display: none; }
-    header:not(.open) #levels-toggle, header:not(.open) #terms-toggle, header:not(.open) #subagent-opt,
-    header:not(.open) #theme-toggle, header:not(.open) #intent, header:not(.open) .path { display: none; }
-    header.open h1 { flex: 1 1 0; min-width: 60%; } header.open #hdr-more { order: 0; }
+    /* The header is one row of equal-height parts: on the left the Questions button (or, on the list and
+       the visual, the title) with the agent's state as its second line, then Finish and ⋯. */
+    header { position: sticky; top: 0; z-index: 5; padding: 8px 16px; }
+    header button { min-height: 44px; padding: 7px 12px; }
+    header:not(.open) { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: 23px 21px; gap: 0 8px; }
+    header:not(.open) > *, header:not(.open) > :is(#levels-toggle, #terms-toggle, #visualize, #split-toggle, #subagent-opt, #theme-toggle, #intent) { display: none; }
+    header:not(.open) h1 { display: block; grid-area: 1 / 1; font-size: 15px; line-height: 23px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    header:not(.open) .status { display: flex; grid-area: 2 / 1; min-width: 0; margin: 0; gap: 6px; font-size: 12px; line-height: 16px; align-items: center; align-self: start; pointer-events: none; }
+    header:not(.open) #agent-status { display: none; } header:not(.open) #agent-short { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    header .status .dot { flex: none; }
+    header:not(.open) #finish:not([hidden]) { display: block; grid-area: 1 / 2 / 3 / 3; } #hdr-more { display: block; min-width: 44px; font-size: 18px; line-height: 1; }
+    header:not(.open) #hdr-more { display: block; grid-area: 1 / 3 / 3 / 4; }
+    header.working:not(.open) #progress { display: block; }
+    body:not(.visualize, .list-only) header:not(.open) #to-list:not([hidden]) { display: flex; grid-area: 1 / 1 / 3 / 2; min-width: 0; align-items: flex-start; justify-content: space-between; gap: 6px; padding: 4px 10px; font-size: 13px; line-height: 18px; text-align: left; }
+    body:not(.visualize, .list-only) header:not(.open) #to-list:not([hidden]) ~ h1 { display: none; }
+    body:not(.visualize, .list-only) header:not(.open) #to-list:not([hidden]) ~ .status { padding: 0 11px; }
+    #to-list span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } #to-list b { font-weight: 600; } #to-list svg { flex: none; margin-top: 3px; }
+
+    /* ⋯ opens the menu over the page: the title and Close, one full-width row per control with its state on
+       the right, then the agent's state, the intent and the note in full. Finish stays in the header. */
+    body:has(header.open) { padding-top: var(--head, 60px); }
+    header.open { position: fixed; top: 0; left: 0; right: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0; max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; padding-bottom: 16px; border-radius: 0 0 14px 14px; }
+    header.open ~ #menu-scrim { display: block; position: fixed; inset: 0; z-index: 4; background: rgb(0 0 0 / .5); }
+    header.open > * { grid-column: 1 / -1; order: 1; } header.open :is(#to-list, #finish, #split-toggle, #agent-short, kbd) { display: none; }
+    header.open h1 { grid-area: 1 / 1; font-size: 17px; line-height: 1.3; align-self: center; padding-right: 12px; } header.open #hdr-more { grid-area: 1 / 2; align-self: start; }
+    header.open > :is(#levels-toggle, #terms-toggle, #visualize, #theme-toggle, #subagent-opt):not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: none; color: var(--ink); font-size: 15px; font-weight: 500; text-align: left; }
+    header.open > #levels-toggle, header.open > #levels { order: 1; } header.open > #terms-toggle, header.open > #terms { order: 2; } header.open > #visualize { order: 3; } header.open > #subagent-opt { order: 4; } header.open > #theme-toggle { order: 5; }
+    header.open > .status { order: 6; margin: 0; padding: 14px 0 0; font-size: 13px; align-items: baseline; } header.open > #intent { order: 7; padding-top: 12px; white-space: normal; overflow-wrap: anywhere; } header.open > #menu-note:not([hidden]) { display: block; order: 8; padding-top: 12px; font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+    header.open > [data-state]::after { content: attr(data-state); margin-left: auto; font-weight: 400; font-size: 14px; color: var(--ink-2); }
+    header.open #theme-toggle .lbl { display: block; } header.open #theme-toggle svg { order: 2; } header.open #theme-toggle::after { order: 1; }
+    header.open #subagent-opt { position: relative; } header.open #subagent-opt label { order: 0; padding: 12px 0; } header.open #subagent-opt .info { order: 1; position: static; width: 18px; height: 18px; font-size: 12px; } header.open #subagent-opt .info::after { left: 0; right: 0; width: auto; top: calc(100% - 4px); }
+    /* the checkbox reads as a switch, with its state in words before it */
+    header.open #subagent-opt::after { order: 2; } header.open #use-subagent { order: 3; appearance: none; flex: none; position: relative; width: 40px; height: 24px; border-radius: 12px; background: var(--ink-3); cursor: pointer; }
+    header.open #use-subagent::before { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--panel); transition: transform .15s; }
+    header.open #use-subagent:checked { background: var(--ok); } header.open #use-subagent:checked::before { transform: translateX(16px); } header.open #use-subagent:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    /* Terms and Levels unfold under their own row */
+    #terms, #levels { position: static; width: auto; max-height: none; padding: 4px 0 8px; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; box-shadow: none; }
+    header:not(.open) :is(#terms, #levels) { display: none; } #levels h4 { display: none; } .lv-row { grid-template-columns: 16px 104px minmax(0, 1fr); align-items: baseline; }
     /* nothing to say: the action bar is just its buttons */
     footer .staged-list.idle { display: none; }
-    header .status { margin-left: 0; }
 
     /* panes join the page scroll instead of each scrolling on its own */
     main { overflow-y: visible; padding: 20px 16px 28px; }
@@ -364,11 +380,9 @@
 
     /* the header is a toolbar here: the doc path is in the terminal line and the
        finished banner, so it gives its row back to the questions */
-    header .path { display: none; }
+    header .path, header.open > .path { display: none; }
     /* finger-sized targets; 16px text stops phones zooming into a box on focus */
-    header button { padding: 7px 12px; min-height: 36px; }
-    footer button { min-height: 44px; }
-    .att-row .add-image { min-width: 44px; min-height: 44px; }
+    footer button, .composer button { min-height: 44px; }
     textarea, input[type="text"] { font-size: 16px; }
     nav .note { margin: 8px 16px; }
     aside .head { padding: 18px 16px 10px; } aside .msgs { padding: 0 16px 12px; } aside .compose { padding: 14px 16px 18px; }
@@ -379,17 +393,34 @@
     /* the comment box sits below a screenful of picture, so a button goes straight to it */
     #to-comment { display: inline-flex; align-items: center; }
 
-    /* the fixed 420px width overflows a 390px screen */
-    #terms, #levels { left: 12px; right: 12px; width: auto; max-height: 50vh; }
+    /* Every text box is the same composer, as wide as its pane: the text on top, and one row joined to its
+       bottom with Add image on the left and the actions on the right. Attached images show between the two. */
+    .composer { display: grid; grid-template-columns: auto minmax(0, 1fr); border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); }
+    .composer:focus-within { border-color: var(--ink-3); } .card .composer { margin-top: 20px; }
+    .composer :is(.answer-row, .att-row) { display: contents; }
+    .composer textarea { grid-area: 1 / 1 / 2 / -1; display: block; min-height: 88px; max-height: 45vh; field-sizing: content; resize: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 10px 10px 0 0; background: none; }
+    .composer textarea.drop { outline: 2px dashed var(--ink-2); outline-offset: -4px; }
+    .composer .thumbs { grid-area: 2 / 1 / 3 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 8px 0; } .composer .note { grid-area: 3 / 1 / 4 / -1; padding: 8px 12px 0; }
+    .composer :is(.thumbs, .note):empty { display: none; }
+    .composer .add-image { grid-area: 4 / 1; justify-self: start; min-width: 44px; margin: 6px; border-color: transparent; }
+    .composer #stage-text, .composer > button, .composer .as { grid-area: 4 / 2; justify-self: end; margin: 6px 6px 6px 0; } .composer .as { gap: 6px; } .composer .as button { padding: 9px 11px; }
+    .card.picked .composer { opacity: .45; transition: opacity .15s; } .card.picked .composer:focus-within { opacity: 1; }
+
+    /* the card: the title has the row to itself, Look at starts on its own line, and the ratings sit in two even columns */
+    .title-row { flex-direction: column; align-items: flex-start; gap: 10px; } #explore { min-height: 36px; }
+    .figs { margin: 14px 0 0; } .figs span { flex-basis: 100%; margin-bottom: -4px; }
+    .opt { grid-template-columns: 20px minmax(0, 1fr); } .opt > :nth-child(2) { grid-row: 1 / 3; grid-column: 2; } .opt .check { grid-area: 2 / 1; align-self: start; }
+    .chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .chip { display: flex; align-items: center; justify-content: center; min-height: 24px; padding: 3px 4px; font-size: 11px; text-align: center; white-space: normal; }
+    /* one left edge on every screen */
+    .nav-top, .item, nav .round, nav .empty { padding-left: 16px; padding-right: 16px; }
 
     /* #visual-frame is height:100%, so the pane needs a resolved height: the whole screen
        above the sticky footer (--foot is measured), so the boards are not boxed in */
     #visual { height: calc(100dvh - var(--head, 56px) - var(--foot, 64px)); }
 
-    /* Once there is a visual, the switch lives in the sticky footer, under the thumb and above the
-       home indicator, so it is in reach at any scroll position; the header keeps its room for the title. */
-    body.has-visual header #visualize { display: none; }
-    body.has-visual #view-switch { display: block; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+    /* Visualize, and then the switch, lives in the sticky footer, under the thumb and above the
+       home indicator, so it is in reach at any scroll position. The menu lists it too. */
+    #view-switch:not([hidden]) { display: block; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
   }
 
   /* Five looping animations had no escape hatch. The blanket reset below stops
@@ -507,14 +538,16 @@
   <button id="visualize" type="button" hidden>Visualize</button>
   <button id="split-toggle" type="button" aria-pressed="true" title="In the visual view, show the current question beside the visual (S)" aria-keyshortcuts="s" hidden>Side by side<kbd aria-hidden="true">S</kbd></button>
   <span id="subagent-opt" hidden><input type="checkbox" id="use-subagent" checked><label for="use-subagent">Use subagent</label><span id="subagent-info" class="info" tabindex="0" role="img" aria-label="Using subagents frees up your main context for grilling. You can switch this off once you are done grilling to make the visualization build faster." data-tip="Using subagents frees up your main context for grilling. You can switch this off once you are done grilling to make the visualization build faster.">i</span></span>
-  <span class="status"><span class="dot" id="agent-dot"></span><span id="agent-status">connecting…</span></span>
+  <span class="status"><span class="dot" id="agent-dot"></span><span id="agent-short">Connecting…</span><span id="agent-status">connecting…</span></span>
   <button id="theme-toggle" type="button" data-mode="system" aria-keyshortcuts="m">
+    <span class="lbl">Theme</span>
     <svg class="i-system" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.7a6.3 6.3 0 0 1 0 12.6z" fill="currentColor"/></svg>
     <svg class="i-light" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.5"/><g stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 1v1.8M8 13.2V15M1 8h1.8M13.2 8H15M3 3l1.3 1.3M11.7 11.7L13 13M13 3l-1.3 1.3M4.3 11.7L3 13"/></g></svg>
     <svg class="i-dark" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.5A6 6 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
     <kbd aria-hidden="true">M</kbd>
   </button>
   <button id="finish" type="button" aria-haspopup="dialog" hidden>Finish grill</button>
+  <div id="menu-note" hidden></div>
   <div id="progress"></div>
 </header>
 <nav id="nav"><div class="empty">Connecting…</div></nav>
@@ -531,13 +564,14 @@
   <button id="view-switch" type="button" aria-keyshortcuts="v" hidden>Visual</button>
   <button class="primary" id="send" type="button" disabled>Send to Agent</button>
 </footer>
+<div id="menu-scrim"></div>
 <dialog id="summary" aria-labelledby="summary-title">
   <div class="bar top"><h2 id="summary-title">Grill summary</h2></div>
   <div id="summary-body" tabindex="0" autofocus role="group" aria-labelledby="summary-title">
     <div id="summary-list"></div>
     <p id="summary-note" hidden></p>
     <label for="summary-in">Your comment</label>
-    <textarea id="summary-in" placeholder="What is wrong, missing or unclear?"></textarea>
+    <div class="composer"><textarea id="summary-in" placeholder="What is wrong, missing or unclear?"></textarea></div>
   </div>
   <div class="bar foot"><span id="summary-err" role="alert"></span><button id="finish-no" type="button">Back</button><button id="finish-yes" class="ready" type="button">Confirm and write the doc</button></div>
 </dialog>
@@ -840,23 +874,26 @@ const viewScroll = {};
 // settling: a view change is waiting for settleView, so a scroll the change itself causes is not taken as the user's.
 let mainTop = 0, jump = null, flashTimer = 0, settling = false;
 $("main").addEventListener("scroll", () => { if (!settling && $("main").offsetParent) mainTop = $("main").scrollTop; }, { passive: true });
+// The phone's open menu lies over the page, so the header still counts as its folded height.
+let headH = 0;
 function measureChrome() {
-  const root = document.documentElement.style;
-  root.setProperty("--head", document.querySelector("header").offsetHeight + "px");
+  const root = document.documentElement.style, header = document.querySelector("header");
+  if (!headH || !header.classList.contains("open")) headH = header.offsetHeight;
+  root.setProperty("--head", headH + "px");
   root.setProperty("--foot", document.querySelector("footer").offsetHeight + "px");
 }
 // Runs after a view change or an explicit jump. A view comes back where it was left; the first
 // time, the visual sits just under the header and the questions start at the top.
 function settleView() {
   const to = jump; jump = null; settling = false;
-  const main = $("main"), head = document.querySelector("header").offsetHeight;
+  const main = $("main");
   if (!narrow()) {
     if (!main.offsetParent) return;
     if (to === "question") main.scrollTop = 0; else if (main.scrollTop !== mainTop) main.scrollTop = mainTop;
     mainTop = main.scrollTop; return;
   }
   measureChrome();
-  const visualTop = $("visual").offsetTop - head;
+  const head = headH, visualTop = $("visual").offsetTop - head;
   if (to === "visual") return scrollTo(0, visualTop);
   if (to === "question") return scrollTo(0, Math.max(0, main.offsetTop - head));
   const saved = viewScroll[activeView()];
@@ -1122,8 +1159,8 @@ function renderHeader() {
   $("topic").textContent = S.topic || "grill";
   $("doc-path").textContent = S.doc || "";
   const tl = $("to-list"), an = $("agent-note"); tl.hidden = !byId(selected); an.hidden = !S.note;
-  if (!tl.hidden) { setHtml(tl, `<span><b>Questions</b><small>${esc(selected).toUpperCase()} of ${qs().length}</small></span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>`); tl.title = "Show all questions"; }
-  an.firstChild.textContent = S.note || "";
+  if (!tl.hidden) { setHtml(tl, `<span><b>Questions</b> · ${esc(selected).toUpperCase()} of ${qs().length}</span><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>`); tl.title = "Show all questions"; }
+  an.firstChild.textContent = $("menu-note").textContent = S.note || ""; $("menu-note").hidden = !S.note;
   const intentEl = $("intent");
   if (intent) {
     intentEl.textContent = intent; intentEl.title = intent; intentEl.classList.add("show");
@@ -1139,13 +1176,27 @@ function renderHeader() {
   const levelled = qs().some(levelOf);
   $("levels-toggle").hidden = !levelled; if (!levelled) $("levels").classList.remove("show");
   renderVisualizeButton();
+  // the phone's footer button does what the header one does, and the menu's rows say their state
+  const vb = $("visualize"), sw = $("view-switch");
+  if (!hasVisual()) { sw.hidden = vb.hidden; sw.disabled = vb.disabled; sw.title = vb.title; sw.innerHTML = vb.innerHTML; sw.removeAttribute("aria-keyshortcuts"); }
+  vb.dataset.state = !hasVisual() ? "" : activeView() === "visualize" ? "Go back" : "Open";
+  $("subagent-opt").dataset.state = useSubagent() ? "On" : "Off";
+  renderMenu();
   renderStatus();
+}
+function renderMenu() {
+  for (const id of ["levels", "terms"]) { const on = $(id).classList.contains("show"), b = $(id + "-toggle"); b.dataset.state = on ? "Hide" : "Show"; b.setAttribute("aria-expanded", String(on)); }
+}
+function toggleMenu(open) {
+  const h = document.querySelector("header"), b = $("hdr-more"); measureChrome();
+  h.classList.toggle("open", open); h.scrollTop = 0;
+  b.setAttribute("aria-expanded", String(open)); b.textContent = open ? "✕" : "⋯"; b.title = open ? "Close" : "More controls"; b.setAttribute("aria-label", b.title);
 }
 function renderVisualizeButton() {
   const b = $("visualize"); const v = visual(); const lk = locked();
   $("subagent-opt").hidden = lk; $("use-subagent").checked = useSubagent();
   const sw = $("view-switch"), sp = $("split-toggle");
-  sw.hidden = sp.hidden = !hasVisual(); sp.hidden ||= !wideMQ.matches;
+  sp.hidden = !hasVisual() || !wideMQ.matches;
   if (hasVisual()) {
     const back = activeView() === "visualize";
     const label = back ? "Questions" : `Visual · v${v.version}`;
@@ -1190,6 +1241,8 @@ function renderVisual() {
 }
 function renderStatus() {
   const dot = $("agent-dot"), txt = $("agent-status");
+  // the same state in a word or two, for the phone's header
+  if (S || gone) $("agent-short").textContent = gone ? "Server gone" : S.finished ? "Finished" : (S.agent || {}).status === "working" ? `Working · ${fmtMs(Date.now() - Date.parse(S.agent.since || 0))}` : unheard() ? "Not listening" : "Waiting for you";
   txt.parentElement.title = unheard() ? "Sends are saved. The agent picks them up when it listens again (on resume, it replays them in order)." : "";
   if (gone) { dot.className = "dot gone"; txt.textContent = "server gone"; return; }
   if (!S) return;
@@ -1287,10 +1340,10 @@ function renderMain() {
   if (pendBits.length) stagedLine += `<div class="pending-line"><span class="spin"></span>Sent: ${pendBits.join(", ")} this question · waiting for the agent</div>`;
   const coming = pictureComing(q);
   const controls = lk ? "" : coming ? `<div class="links"><a href="#" id="defer">Defer this question</a></div>` : `
-      <div class="answer-row">
+      <div class="composer"><div class="answer-row">
         <textarea id="free" placeholder="${q.status === "answered" ? "Change your answer, or add nuance…" : (q.options || []).length ? "Free-text answer, if none of the options fit…" : "Your answer…"}">${esc(d.free || "")}</textarea>
         <button id="stage-text" type="button" title="Stage answer (⌘↩)">Stage answer</button>
-      </div>
+      </div></div>
       <div class="links">${isMulti(q) && recKeys(q).length > 1 ? `<a href="#" id="accept-rec">Accept the recommended ${esc(keyLabel(rec))}</a>` : ""}${isOpen(q) ? `<a href="#" id="defer">Defer this question</a>` : `<a href="#" id="reopen">Reopen this question</a>`}</div>`;
   const exploring = isExploring(q.id);
   const gate = sendState(false);
@@ -1379,9 +1432,9 @@ function renderAside() {
   aside.innerHTML = `
     <div class="head${picture ? " pic" : ""}"><h3>${picture ? `Commenting for ${ID}` : "Discussion"}</h3><div class="sub">${picture ? esc(picture) : `${ID} · ${esc(q.title)}`}<span class="count">${thread.length} message${thread.length === 1 ? "" : "s"}</span></div>${panelTabs()}</div>
     <div class="msgs">${explore}${msgs || (explore ? "" : `<div class="empty-thread">Nothing yet. Ask anything about this question; the agent answers here on the next send.</div>`)}</div>
-    ${lk ? "" : `<div class="compose"><textarea id="thread-in" placeholder="${picture ? `Comment on this picture for ${ID}…` : `Dig deeper on ${ID}…`}">${esc(d.thread || "")}</textarea>${picture
+    ${lk ? "" : `<div class="compose"><div class="composer"><textarea id="thread-in" placeholder="${picture ? `Comment on this picture for ${ID}…` : `Dig deeper on ${ID}…`}">${esc(d.thread || "")}</textarea>${picture
       ? `<div class="as">${pictureComing(q) ? "" : `<button id="stage-answer" type="button">Stage answer</button>`}<button id="stage-thread" type="button" title="Stage message (⌘↩)">Add to discussion</button></div>`
-      : `<button id="stage-thread" type="button" title="Stage message (⌘↩)">Add to discussion</button>`}</div>`}`;
+      : `<button id="stage-thread" type="button" title="Stage message (⌘↩)">Add to discussion</button>`}</div></div>`}`;
   aside.querySelectorAll("[data-rm]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); removeThread(q.id, Number(a.dataset.rm)); }));
   aside.querySelectorAll("[data-rma]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); clearStaged(q.id); }));
   aside.querySelectorAll("[data-rmf]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); removeFeedback(Number(a.dataset.rmf)); }));
@@ -1411,7 +1464,7 @@ function renderFeedback(aside) {
   aside.innerHTML = `
     <div class="head"><h3>Visual feedback</h3><div class="sub">${v.kind === "diagram" ? "Diagram" : "Prototype"} · v${esc(v.version)}<span class="count">${thread.length} message${thread.length === 1 ? "" : "s"}</span></div>${panelTabs()}</div>
     <div class="msgs">${msgs || `<div class="empty-thread">Nothing yet. Say what is wrong or missing in the visual; the agent redraws it on the next send. If a note contradicts an answered question, that question is reopened for you.</div>`}</div>
-    ${lk ? "" : `<div class="compose"><textarea id="feedback-in" placeholder="Feedback on the visual…">${esc(d.thread || "")}</textarea><button id="stage-feedback" type="button" title="Stage feedback (⌘↩)">Add feedback</button></div>`}`;
+    ${lk ? "" : `<div class="compose"><div class="composer"><textarea id="feedback-in" placeholder="Feedback on the visual…">${esc(d.thread || "")}</textarea><button id="stage-feedback" type="button" title="Stage feedback (⌘↩)">Add feedback</button></div></div>`}`;
   aside.querySelectorAll("[data-rmf]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); removeFeedback(Number(a.dataset.rmf)); }));
   bindPanelTabs(aside);
   if (lk) return;
@@ -1474,14 +1527,15 @@ $("finish-no").onclick = () => $("summary").close(); // Escape closes it nativel
 $("summary-in").oninput = (e) => { (local.drafts.__summary ||= {}).thread = e.target.value; save(); renderFinish(); };
 $("intent").onclick = () => { if ($("intent").classList.contains("show")) { intentOpen = !intentOpen; render(); } };
 $("use-subagent").onchange = (e) => { local.subagent = e.target.checked; commit(); };
-$("visualize").onclick = () => { if (hasVisual()) toggleView(); else visualize(); };
-$("view-switch").onclick = toggleView;
+$("visualize").onclick = () => { if (document.querySelector("header").classList.contains("open")) toggleMenu(false); if (hasVisual()) toggleView(); else visualize(); };
+$("view-switch").onclick = () => $("visualize").onclick();
 $("to-list").onclick = openList;
 $("agent-note").onclick = (e) => { const b = e.currentTarget; b.setAttribute("aria-expanded", String(b.getAttribute("aria-expanded") !== "true")); };
 // Side by side turns the setting on or off, in either view; it never switches views (V and the switch do that).
 $("split-toggle").onclick = () => { local.split = !splitOn(); commit(); };
 wideMQ.addEventListener("change", () => render());
-$("hdr-more").onclick = () => { const h = document.querySelector("header"); const open = h.classList.toggle("open"); $("hdr-more").setAttribute("aria-expanded", String(open)); $("hdr-more").textContent = open ? "✕" : "⋯"; };
+$("hdr-more").onclick = () => toggleMenu(!document.querySelector("header").classList.contains("open"));
+$("menu-scrim").onclick = () => toggleMenu(false);
 $("terms-toggle").onclick = () => { $("levels").classList.remove("show"); $("terms").classList.toggle("show"); };
 $("levels-toggle").onclick = () => { $("terms").classList.remove("show"); $("levels").classList.toggle("show"); };
 // ---- theme: data-theme forces light/dark; "system" follows the OS via light-dark() ----
@@ -1490,7 +1544,7 @@ let theme = document.documentElement.dataset.theme || "system";
 const applyTheme = () => {
   document.documentElement.dataset.theme = theme;
   const b = $("theme-toggle");
-  b.dataset.mode = theme;
+  b.dataset.mode = theme; b.dataset.state = theme[0].toUpperCase() + theme.slice(1);
   b.title = b.ariaLabel = `Theme: ${theme} — click to change`; b.title += " (M)";
 };
 $("theme-toggle").onclick = () => {
@@ -1502,6 +1556,7 @@ applyTheme();
 document.addEventListener("click", (e) => {
   if (!e.target.closest("#terms") && !e.target.closest("#terms-toggle")) $("terms").classList.remove("show");
   if (!e.target.closest("#levels") && !e.target.closest("#levels-toggle")) $("levels").classList.remove("show");
+  renderMenu();
 });
 // One-letter shortcuts, each pressing the control that shows its keycap: V switches views, S turns
 // Side by side on or off, F and D pick the right panel side by side, T and L open Terms and Levels,

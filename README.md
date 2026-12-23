@@ -108,6 +108,10 @@ A phone shows one thing at a time. The question has the screen, with its discuss
 **Questions** in the header, which also says where you are (**Q9 of 9**), opens the list as a screen
 of its own, and a tap on a row opens that question, or goes back to the one you were on where you
 left it. The agent's note is two lines above the question; tap it for the rest.
+The agent's state is in words in the header (**Waiting for you**, **Working · 0:12**). **⋯** opens a
+menu over the page: one row for each control with its state, then the agent's state, the intent and
+the note in full. Every text box is one full-width box, with **Add image** and its action in a row
+joined below the text.
 
 **Visualize** in the header asks the agent for one picture of the design so far: an
 interactive HTML prototype when the topic is a UI, an architecture or flow diagram
