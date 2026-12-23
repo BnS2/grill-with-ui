@@ -97,7 +97,9 @@ try {
   await page.frameLocator("#visual-frame").locator("#open-3").click();
   await page.waitForFunction(() => document.querySelector(".item.selected")?.dataset.q === "q3");
   check("wide: a visual's open-question selects the question and keeps side by side", JSON.stringify(await body(page)) === '{"visualize":true,"split":true}' && (await page.locator(".card h2").textContent()) === "Case Q3");
-  check("wide: the opened card is outlined and at its top", await page.locator("main.flash").count() === 1 && (await page.locator("main").evaluate((m) => m.scrollTop)) === 0);
+  // the page puts the card at its top just before the next paint, so read it after one
+  const opened = await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => { const m = document.querySelector("main"); done([m.classList.contains("flash"), m.scrollTop]); }))));
+  check("wide: the opened card is outlined and at its top", opened[0] && opened[1] === 0, String(opened));
   check("wide: the visual stays where it was", Math.abs((await frameY(page)) - 1700) <= 2);
   check("wide: side by side, focus moves to the opened question's heading", await headFocused(page, "Case Q3"));
   await shot(page, "wide-open-question-flash.png");
@@ -347,7 +349,7 @@ try {
   await ph.waitForFunction(() => document.body.classList.contains("visualize"));
   await ph.waitForTimeout(150);
   const visTop = await ph.evaluate(() => document.getElementById("visual").offsetTop - document.querySelector("header").offsetHeight);
-  check("phone: the first visit to the visual puts it under the header", Math.abs((await ph.evaluate(() => scrollY)) - visTop) <= 2 && (await sw.textContent()) === "Questions");
+  check("phone: the first visit to the visual puts it under the header", Math.abs((await ph.evaluate(() => scrollY)) - visTop) <= 2 && (await sw.textContent()) === "Question Q1");
   await shot(ph, "phone-visual.png");
   await ph.frameLocator("#visual-frame").locator("body").evaluate(() => scrollTo(0, 1200));
   await sw.click();
@@ -391,14 +393,11 @@ try {
   await ph.locator("#free").fill("Draft verdict");
   await ph.locator("#thread-in").fill("Draft discussion");
   await ph.evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); });
-  const phoneRow = ph.getByRole("button", { name: /Case Q2/ });
-  const navHeight = async () => (await ph.locator("nav").boundingBox()).height;
-  const detailHeight = await navHeight();
-  await phoneRow.tap();
-  check("phone: tapping the open case does nothing", await ph.locator("main").isVisible() && await navHeight() === detailHeight);
-  await ph.locator("#list-only").tap();
-  check("phone: the list icon expands the list and keeps its staged mark", await ph.locator("main").isHidden()
-    && await ph.locator("aside").isHidden() && await navHeight() > detailHeight
+  const phoneRow = ph.getByRole("button", { name: /Case Q2/ }), phoneList = ph.locator("#to-list");
+  check("phone: the case has the screen to itself, with no list above it", await ph.locator("nav").isHidden() && await ph.locator("#list-only").isHidden());
+  await phoneList.tap();
+  check("phone: Questions opens the list alone and keeps its staged mark", await ph.locator("main").isHidden()
+    && await ph.locator("aside").isHidden() && await ph.locator("nav").isVisible()
     && await phoneRow.locator(".mark.staged").isVisible());
   state.note = "The agent updated the session.";
   writeFileSync(stateFile, JSON.stringify(state, null, 2));
@@ -409,8 +408,6 @@ try {
   check("phone: reopening restores the staged verdict and both drafts", await ph.locator('.opt.staged[data-opt="B"]').isVisible()
     && await ph.locator("#free").inputValue() === "Draft verdict"
     && await ph.locator("#thread-in").inputValue() === "Draft discussion");
-  // the way back to the list: scroll up from the question, then the icon above it
-  const phoneList = ph.locator("#list-only");
   await ph.locator("#free").scrollIntoViewIfNeeded();
   let finishUpload;
   const uploadGate = new Promise((resolve) => { finishUpload = resolve; });
@@ -420,30 +417,24 @@ try {
       name: "evidence.png", mimeType: "image/png", buffer: Buffer.from(pixel, "base64"),
     });
     await ph.locator("body.uploading").waitFor();
-    await ph.evaluate(() => scrollTo(0, 0));
     const icon = await phoneList.boundingBox(), hit = await phoneList.evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("button") === el; });
     await phoneList.tap();
-    check("phone: from a scrolled question, the icon above it is in reach and goes back to the list", icon.width >= 44 && hit
+    check("phone: from a scrolled question, Questions is in reach and goes back to the list", icon.height >= 40 && icon.y >= 0 && hit
       && await ph.locator("main").isHidden() && await phoneRow.isVisible() && await ph.getByRole("button", { name: "Close details" }).count() === 0
       && await phoneRow.locator(".mark.staged").isVisible());
     await ph.getByRole("button", { name: /Case Q1/ }).tap();
   } finally { finishUpload(); }
   await ph.waitForFunction(() => !document.body.classList.contains("uploading"));
   check("phone: a pending upload stays with its originating case", await ph.locator("#thread-in").inputValue() === "");
-  await phoneRow.tap();
+  await phoneList.tap(); await phoneRow.tap();
   check("phone: reopening restores the completed attachment to the draft",
     /^Draft discussion\n\[image: attachments\/[a-f0-9]{16}\.png\]\n$/.test(await ph.locator("#thread-in").inputValue()));
   const lastRow = ph.getByRole("button", { name: /Case Q3/ });
-  const lastRowHasRoom = () => lastRow.evaluate((row) => {
-    const box = row.getBoundingClientRect(), list = row.closest("nav").getBoundingClientRect();
-    return row.getAttribute("aria-expanded") === "true" && box.top >= list.top && list.bottom - box.bottom >= 12;
-  });
   await phoneList.tap();
+  const lastBox = await lastRow.boundingBox(), footTop = (await ph.locator("footer").boundingBox()).y;
+  check("phone: the last case's whole row is clear of the footer", lastBox.y + lastBox.height <= footTop, JSON.stringify([lastBox, footTop]));
   await lastRow.tap();
-  check("phone: opening the last case from the list keeps the full row clear of the detail", await lastRowHasRoom());
-  await phoneRow.tap();
-  await lastRow.tap();
-  check("phone: switching to the last case also leaves room below the selected row", await lastRowHasRoom());
+  check("phone: the last case opens from the list", (await ph.locator(".card h2").textContent()) === "Case Q3" && await ph.locator("nav").isHidden());
   check("phone: no page errors", perr.length === 0, perr.join(" | "));
   await ctx.close();
 

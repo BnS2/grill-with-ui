@@ -1,5 +1,5 @@
-// The phone layout decisions, each checked at 390x844, 360x780 and 1280 wide against a real server:
-// the page keeps its place, the visual fits the screen, the two views stay in step, comments on a
+// The phone layout decisions, each checked at 390x844, 390x700 (a tall browser toolbar), 360x780 and
+// 1280 wide against a real server: a phone shows one thing at a time, the page keeps its place, the visual fits the screen, the two views stay in step, comments on a
 // picture land on its question, full-screen zoom moves only the image, ratings say why, the list
 // icon, "Picture coming", and Finish opens a summary first.
 // Chromium phone emulation only; this is not real iPhone Safari.
@@ -51,8 +51,8 @@ try {
     child.stdout.on("data", (c) => { out += c; const line = out.split("\n").find((s) => s.includes('"type":"ready"')); if (line) { clearTimeout(t); resolve(JSON.parse(line).url); } });
   });
   browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
-  for (const [width, height] of [[390, 844], [360, 780], [1280, 800]]) {
-    const phone = width < 761, at = `${width}:`;
+  for (const [width, height] of [[390, 844], [390, 700], [360, 780], [1280, 800]]) {
+    const phone = width < 761, at = `${width}x${height}:`;
     // every width starts from the same recorded state
     patch({ agent: { status: "waiting", handled: events().length }, note: null, summary: null, finished: null, visual: null, questions: [] });
     const st = JSON.parse(readFileSync(join(session, "state.json"), "utf8")); st.questions = []; st.created = new Date().toISOString();
@@ -61,7 +61,7 @@ try {
       visual: { kind: "prototype", version: 1, note: "a version note long enough to stretch the strip far past the edge of any phone screen if nothing stops it ".repeat(3), thread: [] } });
     const ctx = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 });
     const page = await ctx.newPage(); const errors = []; page.on("pageerror", (e) => errors.push(String(e)));
-    const shot = async (name) => { if (evidence) await page.screenshot({ path: join(evidence, `${width}-${name}.png`) }); };
+    const shot = async (name) => { if (evidence) await page.screenshot({ path: join(evidence, `${width}x${height}-${name}.png`) }); };
     const settle = () => page.waitForTimeout(200);
     const press = (l) => (phone ? l.tap() : l.click());
     const frame = page.frameLocator("#visual-frame");
@@ -89,10 +89,12 @@ try {
     await page.locator("aside .msg.agent").waitFor(); await settle();
     check(`${at} a reply landing while you type leaves the box where it is`, Math.abs((await boxTop()) - was) <= 1 && await page.evaluate(() => document.activeElement.id) === "thread-in", `${was} → ${await boxTop()}`);
     await page.locator("#thread-in").fill("");
-    await page.locator("nav").evaluate((n) => { n.scrollTop = 40; });
-    const navWas = await page.locator("nav").evaluate((n) => n.scrollTop);
-    patch({ note: "Another note, the same length as before so the list keeps its height, over two lines again." }); await page.waitForTimeout(1300);
-    check(`${at} the question list keeps its own scroll through an update`, (await page.locator("nav").evaluate((n) => n.scrollTop)) === navWas);
+    if (!phone) {
+      await page.locator("nav").evaluate((n) => { n.scrollTop = 40; });
+      const navWas = await page.locator("nav").evaluate((n) => n.scrollTop);
+      patch({ note: "Another note, the same length as before so the list keeps its height, over two lines again." }); await page.waitForTimeout(1300);
+      check(`${at} the question list keeps its own scroll through an update`, (await page.locator("nav").evaluate((n) => n.scrollTop)) === navWas);
+    }
 
     // ---- the visual fits the screen ----
     await page.evaluate(() => scrollTo(0, 0));
@@ -113,6 +115,25 @@ try {
     // ---- the question list ----
     const row = (id) => page.locator(`.item[data-q="${id}"]`);
     await page.evaluate(() => scrollTo(0, 0));
+    if (phone) {
+      const toList = page.locator("#to-list"), y = () => page.evaluate(() => Math.round(scrollY));
+      const boxes = () => page.evaluate(() => ["nav", "main", "aside"].filter((id) => { const e = document.getElementById(id); return e.getClientRects().length && e.scrollHeight > e.clientHeight + 1 && getComputedStyle(e).overflowY !== "visible"; }));
+      check(`${at} the question has the screen: no list above it, no box that scrolls by itself`, await page.locator("nav").isHidden() && await page.locator("main").isVisible() && (await boxes()).length === 0, String(await boxes()));
+      check(`${at} the agent's note stays in reach above the question, two lines at most until tapped`, (await page.locator("#agent-note").boundingBox()).height < 64 && (await page.locator("#agent-note").textContent()).startsWith("The agent wrote a note"));
+      await page.evaluate(() => scrollTo(0, 260)); await settle();
+      const b = await toList.boundingBox();
+      check(`${at} Questions stays on screen while reading, finger-sized, and says where you are`, b.y >= 0 && b.y < 60 && b.height >= 40 && (await toList.innerText()).replace(/\s+/g, " ").trim() === "Questions Q1 of 6", JSON.stringify([b, await toList.innerText()]));
+      await toList.tap(); await settle();
+      check(`${at} it opens the list alone, over the whole screen, marking where you were`, await page.locator("main").isHidden() && await page.locator("aside").isHidden() && await toList.isHidden() && await page.locator('.item[aria-current="true"]').getAttribute("data-q") === "q1" && (await boxes()).length === 0
+        && (await page.locator("nav").boundingBox()).width === width);
+      const seen = await row("q1").boundingBox(); check(`${at} that row is on screen`, seen.y >= 56 && seen.y + seen.height <= height - 60, JSON.stringify(seen));
+      await shot("list");
+      await row("q1").tap(); await settle();
+      check(`${at} its row goes back to the same question, where you left it`, (await page.locator(".card h2").textContent()) === "Question Q1" && Math.abs((await y()) - 260) <= 1 && await page.locator("nav").isHidden(), String(await y()));
+      await toList.tap(); await settle(); await row("q6").tap(); await settle();
+      check(`${at} another row opens that question at its top`, (await page.locator(".card h2").textContent()) === "Question Q6" && Math.abs(await page.evaluate(() => document.getElementById("main").getBoundingClientRect().top - document.querySelector("header").offsetHeight)) <= 1);
+      await toList.tap(); await settle(); await row("q1").tap(); await settle();
+    } else {
     await press(row("q1"));
     check(`${at} clicking the open question does nothing`, await page.locator("main .card").isVisible() && await row("q1").getAttribute("aria-expanded") === "true");
     await press(page.locator("#list-only"));
@@ -120,6 +141,8 @@ try {
     await shot("list-only");
     await press(page.locator("#list-only"));
     check(`${at} the list icon brings the same question back, and the question has no close button of its own`, (await page.locator(".card h2").textContent()) === "Question Q1" && await page.getByRole("button", { name: "Close details" }).count() === 0);
+    check(`${at} the phone's Questions button and note line stay off a wide screen`, await page.locator("#to-list").isHidden() && await page.locator("#agent-note").isHidden());
+    }
 
     // ---- ratings say why ----
     const risk = page.locator('.opt[data-opt="A"] .chip', { hasText: "Risk" }), tip = page.locator("#tip");
@@ -137,11 +160,13 @@ try {
     const sw = page.locator(phone ? "#view-switch" : "#visualize"), frameY = () => inFrame(() => scrollY);
     const near = async (want) => { for (let i = 0; i < 20; i++) { if (Math.abs((await frameY()) - want) <= 2) return true; await page.waitForTimeout(50); } return false; };
     const back = () => inFrame(() => window.got.filter((m) => m.type === "grill-staged").at(-1).figures.find((f) => f.label === "B3 · Shared").id);
-    const open = async (id) => { await page.evaluate(() => scrollTo(0, 0)); await press(row(id)); };
+    const open = async (id) => { await page.evaluate(() => scrollTo(0, 0)); if (phone && await page.locator("#to-list").isVisible()) await page.locator("#to-list").tap(); await press(row(id)); await settle(); };
     await open("q2"); await press(sw);
     check(`${at} the switch opens the current question's picture`, await near(900), String(await frameY()));
     check(`${at} the comment box says which question and picture it is for`, (await page.locator("aside h3").textContent()) === "Commenting for Q2" && (await page.locator("aside .sub").textContent()).startsWith("B2 · Card"));
+    const wayBack = await sw.textContent();
     await inFrame(() => scrollTo(0, 0)); await press(sw); await settle();
+    if (phone) check(`${at} on the picture, the way back named that question`, wayBack === "Question Q2", wayBack);
     check(`${at} switching back returns to that question`, (await page.locator(".item.selected").getAttribute("data-q")) === "q2" && await page.locator(".card h2").isVisible());
     await open("q3"); await press(sw);
     check(`${at} a shared picture goes back to the question you came from, not the first`, await near(1800) && (await back()) === "q3", await back());
@@ -191,7 +216,7 @@ try {
 
     // ---- Picture coming ----
     patch({ visual: { drawing: { seq: 1 } }, questions: [{ id: "q5", needsVisual: 3 }] });
-    await row("q5").locator(".coming").waitFor();
+    await row("q5").locator(".coming").waitFor({ state: "attached" });
     await open("q5"); await press(page.locator('.opt[data-opt="A"]'));
     check(`${at} a question that needs its picture waits, marked Picture coming`, (await page.locator(".coming-line").textContent()).includes("Picture coming") && await page.locator(".opt.staged").count() === 0 && await page.locator("#free").count() === 0 && await page.locator(".item .coming").count() === 1);
     await page.evaluate(() => scrollTo(0, 0)); await shot("picture-coming");

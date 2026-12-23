@@ -104,6 +104,11 @@ natural question-id order, and the default open-question selection follows that 
 The icon at the top of the question list hides the question to show the list alone, and brings it
 back; clicking the question that is already open does nothing.
 
+A phone shows one thing at a time. The question has the screen, with its discussion below it;
+**Questions** in the header, which also says where you are (**Q9 of 9**), opens the list as a screen
+of its own, and a tap on a row opens that question, or goes back to the one you were on where you
+left it. The agent's note is two lines above the question; tap it for the rest.
+
 **Visualize** in the header asks the agent for one picture of the design so far: an
 interactive HTML prototype when the topic is a UI, an architecture or flow diagram
 otherwise. When the topic is a change to an existing app, the prototype is drawn inside the
@@ -126,7 +131,8 @@ question's comments. **Side by side** in the header is a setting, not a view: it
 setting is on, in either view, and pressing it turns the card beside the visual off or on
 without switching views. Narrower screens show the visual alone and hide the button. Once a
 visual exists, the header button (on a phone, a button in the sticky footer, in reach at any
-scroll position) names the view it switches to, **Visual · v2** or **Questions**, and the **V**
+scroll position) names the view it switches to, **Visual · v2** or **Questions** (on a phone, the
+question it returns to, such as **Question Q9**), and the **V**
 key does the same (not while typing in a box, with a modifier held, or while an image or clip is
 full screen). Keyboard shortcuts show as keycaps on the control they press; touch screens and
 phone-width windows hide them:
