@@ -67,10 +67,11 @@ The patch is shaped like `state.json` (schema at the end):
   `updated: false` are filled in (`level` is not: give it). `figures` lists the labels of the
   visual's figures the question is about (a board or a `--compare` pair, labelled exactly as in
   the visual); the page shows a **Look at** button for each that opens the visual and asks it
-  (`grill-show`) to scroll to that figure. A board visual does; a drawn visual that does not
-  handle the message just opens. The page also tells the visual which question names each
-  figure, so a board visual shows a way back to that question on the figure. Give it whenever
-  the question's body points at the visual. An unknown id without `title` is an error, not a new
+  (`grill-show`) to show that figure; the view switch opens the first one, and switching back
+  returns to the question. The page also tells the visual which question to go back to from
+  each figure (the current one, when several share it). Give it whenever the question's body
+  points at the visual. `needsVisual` is for a question that cannot be answered without its
+  picture (see [Needed and optional visuals](#needed-and-optional-visuals)). An unknown id without `title` is an error, not a new
   question (ids are case-sensitive: `q7`, never `Q7`).
 - `thread` (on a question and on `visual`) and `visual.queued` append: list only the new
   messages or bullets.
@@ -98,9 +99,11 @@ node $SKILL/server.mjs patch --session <session> <<'GRILL_PATCH'
       "body": "Q2 (this grill) put the job queue on the server, not in the browser, so retries need an owner there.",
       "level": "check", "levelReason": "high stakes, clear answer",
       "options": [ { "k": "A", "text": "Each queue row counts its own retries",
-                     "ratings": { "ux": "good", "correct": "good", "risk": "mixed", "cost": "good" } },
+                     "ratings": { "ux": "good", "correct": "good", "risk": "mixed", "cost": "good" },
+                     "reasons": { "risk": "Nothing caps retries across all rows." } },
                    { "k": "B", "text": "One counter per device",
-                     "ratings": { "ux": "mixed", "correct": "poor", "risk": "poor", "cost": "good" } } ],
+                     "ratings": { "ux": "mixed", "correct": "poor", "risk": "poor", "cost": "good" },
+                     "reasons": { "ux": "A working upload can stop because of another one.", "correct": "The count is wrong once a device is replaced.", "risk": "One bad file uses up every retry." } } ],
       "rec": { "option": "A", "why": "A row owning its count needs no join, and one bad device cannot starve the rest. Its weakest axis is risk: there is no global cap." } }
   ]
 }
@@ -120,7 +123,9 @@ GRILL_PATCH
 2. Patch round 1 in (`new` already wrote the skeleton): one to three independent questions,
    each with lettered options, a level, ratings, one recommendation, and a one-paragraph why
    (see Interview method), plus any `terms`, `axes` if the default four do not fit the topic,
-   and `"agent": { "status": "waiting" }`.
+   and `"agent": { "status": "waiting" }`. When the topic is a UI and a question needs a
+   picture, start its draw now (see [Needed and optional visuals](#needed-and-optional-visuals));
+   if you draw it inline, patch `"status": "working"` here instead and `waiting` once it is drawn.
 3. Open a **persistent Monitor** (`persistent: true`) whose command is
    `node $SKILL/server.mjs serve --session <session> --open`, description `grill page: <topic>`.
    No Monitor tool in your harness (Codex, Gemini CLI, Cursor, Copilot, others)? Use
@@ -189,7 +194,8 @@ described there, then return to listening.
 1. Patch `{ "agent": { "status": "working" } }` (the page disables Send while you work and
    counts the working time from the `since` the server stamps).
 2. Work through each item of `actions` in order, collecting its changes for the step 6
-   patch (every item but `finish` names a question id `q`). Any text may carry images the
+   patch (`visualize`, `visual-feedback`, `summary-comment` and `finish` are about the whole grill; every
+   other item names a question id `q`). Any text may carry images the
    user pasted or picked, as `[image: attachments/<name>]`: open each one from
    `<session>/attachments/<name>` before acting on the text, and treat what it shows as
    part of the user's message. Copy the marker unchanged into `thread` or `answer.text` so
@@ -202,6 +208,11 @@ described there, then return to listening.
      `{who:"user", text, at}` (the send's `at`), then your reply `{who:"agent", text}`.
      Answer the question asked, with your reasoning; a thread message never answers the
      question itself.
+   - A `figure` on an `answer` or `thread` action names the picture the comment was made on.
+     Copy it into `answer.figure`, or into both thread messages (the user's and your reply):
+     the page then shows them on every question that uses that picture. Record each once, on the
+     question it was sent for. Such an answer often asks for a change to the picture; treat that
+     as a round that changes what a needed visual shows (step 5).
    - `defer` → `status: "deferred"`. `reopen` → `status: "reopened"`, `answer: null`.
    - `explore` → set the question's `explore`: `{ rows: [{ option, pros: [...], cons: [...] }] }`,
      one row per option in order, two to four pros and two to four cons each, specific to this
@@ -213,13 +224,20 @@ described there, then return to listening.
    - `visualize` → request a draw using [Subagent or inline](#subagent-or-inline) below.
      The page sends it the moment the button (or Regenerate) is clicked, usually alone.
    - `visual-feedback` → append `{who:"user", text, at}` (the send's `at`) to
-     `visual.thread`, reply there `{who:"agent", text}`, and request a redraw with the
+     `visual.thread`, reply there `{who:"agent", text}` (with the action's `figure`, when it
+     has one, on both), and request a redraw with the
      change (see Visualize; while a draw is in flight the note goes to `visual.queued`
      instead of starting a second one).
      If the note contradicts an **answered** question, do not change that answer:
      set the question's `status: "reopened"`, append the quoted note to its `thread`, set
      its `rec` to what the note implies, and set `updated: true`. The answer changes only
      when the user answers the reopened question. The visual follows the note either way.
+   - `summary-comment` → the user read the Finish summary and sent it back with a comment on
+     the whole plan. **This is not a finish**: write no doc. Work out what the comment leaves
+     undecided and ask it as the next round (step 4), quoting the comment in each question's
+     `body`; reopen an answered question it contradicts, as for `visual-feedback`. If it only
+     corrects wording, ask one question that confirms your reading. Set `summary: null` until
+     the new questions are settled, then write the updated list.
    - `finish` → see Finish below, after the other actions. For what the page includes when
      the user confirms, see [README: Use](README.md#use).
 3. If an answer changes the recommendation of a still-open question, give that question its
@@ -227,14 +245,18 @@ described there, then return to listening.
    answers it.
 4. Add the next round: the frontier (see Interview method), up to three when independent,
    each a new question entry with `deps` listing the question ids it depends on. New
-   questions get the next round number. If the tree is fully walked, add no questions and
-   set `note` to a short sentence saying every branch is settled and Finish is the next step.
-5. **Ordinary turns do not redraw the visual.** When an answer, reopen, or changed
-   recommendation affects what an existing visual shows, set `"visual": { "stale": true }`.
-   Leave `visual.html`, `version`, `at`, and `note` unchanged; the page marks it out of date
-   and the user can click **Regenerate** when ready. Do not launch a draw subagent merely
-   because the next round is ready. Explicit `visualize` and `visual-feedback` actions
-   still request a draw, and Finish still reconciles the exported visual.
+   questions get the next round number. If the tree is fully walked, add no questions,
+   set `note` to a short sentence saying every branch is settled and Finish is the next step,
+   and write `summary` (see [Finish summary](#finish-summary)) in the same patch.
+5. When an answer, reopen, or changed recommendation affects what an existing visual shows:
+   - a **needed** visual (some open question, the new round included, has `needsVisual` or
+     points at a figure this changes) is redrawn in the background without being asked;
+     see [Needed and optional visuals](#needed-and-optional-visuals).
+   - any other visual is not redrawn: set `"visual": { "stale": true }` and leave
+     `visual.html`, `version`, `at`, and `note` unchanged. The page marks it out of date and
+     the user can click **Regenerate**.
+   Explicit `visualize` and `visual-feedback` actions still request a draw, and Finish still
+   reconciles the exported visual.
 6. Send everything from steps 2–5 **in ONE patch**, together with
    `"agent": { "status": "waiting", "handled": <seq of this send> }`
    (the example under "Patching state.json" is this patch). One patch is one atomic swap,
@@ -279,6 +301,11 @@ decisions in order:
   tokens, latency; never build effort). Replace them only when they clearly do not fit the
   topic (a pricing grill, a promo video), once, in the round 1 patch:
   `"axes": [{ "key": "reach", "name": "Reach" }, …]`. Never change them mid-grill.
+- Every `mixed` or `poor` rating carries its reason in the option's `reasons`, under the same
+  axis key: `"reasons": { "risk": "Undoing it later is a migration." }`. One plain line that
+  says what is wrong for this option in this topic, not what the axis means. The page shows it
+  when the chip is tapped or hovered. `patch` rejects an option you write without it; `good`
+  and `na` need none.
 - Keep ratings and recommendation honest with each other. The `why` names the
   recommendation's **weakest axis** and what it gives up there ("Its weakest axis is risk:
   leaving the format later is a migration"), saying whether a poor `risk` means "could
@@ -331,6 +358,34 @@ board is re-exported and the visual rebuilt (with `version` raised by one) on Re
 on visual feedback, or when a board changes in the design source. A user's rule to use the
 design tool instead of a sketch never means showing nothing.
 
+### Needed and optional visuals
+
+- **Needed**: the topic is a UI and a question cannot be judged from words, such as which of
+  two layouts or where a control goes. Draw it **without asking**, in the background.
+- **Optional**: a picture would help but the words are enough. **Offer it first**, in one
+  sentence of `note` or of the question's `body` ("Visualize draws this if you want to see
+  it"), and draw only when the user clicks Visualize or says yes.
+- **Any other topic**: draw only when asked.
+
+For a needed visual, open all the questions at once and let only the ones that need the picture
+wait. In the patch that adds them (round 1 included) set the visual's `drawing` as in step 2 below
+and give each question that needs the picture `"figures": ["<label>"]` and
+`"needsVisual": <the version this draw will become>` (`1` for a first draw, else
+`version + 1`). The page marks those questions **Picture coming** and holds their answers, not
+their discussion, until that version lands. If the draw fails they can be answered anyway; say in
+the question what the picture would have shown. Questions without `needsVisual` never wait, so
+leave it out wherever the words are enough.
+
+After a round that changes what a needed visual shows, redraw it in the background the same way, in
+that send's patch. Give `needsVisual` only to questions about the part being redrawn. With a draw
+in flight, add the change to `visual.queued` instead; those questions then need `version + 2`.
+A round that changes nothing on screen draws nothing.
+
+There is no send to read `subagent` from here: use the value on the newest draw request, or
+`true` when there is none. Without a subagent tool (or with `false`), publish the round with
+`drawing` set first and keep `agent.status` at `working`, then draw inline and publish the version.
+The figure labels go in the brief ("figures: `Q3 · Empty list`, …") so the drawn labels match.
+
 **By default you never write `visual.html` yourself; a subagent draws it.** The file runs to hundreds
 of lines and is redrawn many times over a grill. Drawing it here would fill this session's
 context with markup and slow every later send. You stay the interviewer: you pick the kind,
@@ -338,11 +393,11 @@ write the brief, and record the result with `patch`. The rules for the file itse
 in `$SKILL/visual-brief.md`; the subagent reads them, you do not repeat them. See
 [Subagent or inline](#subagent-or-inline) for when you draw the file yourself.
 
-Draw only for the first Visualize click, Regenerate, explicit visual feedback, or the
-Finish reconcile (a board visual, above, is also built at Start and rebuilt
+Draw only for a needed visual (above), the first Visualize click, Regenerate, explicit visual
+feedback, or the Finish reconcile (a board visual is also built at Start and rebuilt
 when a board changes). A requested redraw brings the visual up to date with **all** current
 questions, including changes accumulated since its last version, not just the triggering
-send. Ordinary interview turns only mark an affected visual stale.
+send. Other interview turns only mark an affected visual stale.
 
 For subagent draws, follow these steps. **The draw runs in the background and the interview
 goes on**: the send that requested it is handled the moment the brief is out, so the user
@@ -359,6 +414,7 @@ keeps answering and sending while the subagent draws.
    > Context: **change to an existing app**, landing in `<route, page, or component>`;
    > match that page's real look and surroundings. | **New UI**, nothing to match. |
    > **Diagram of existing code** in `<modules>`. | **Diagram of a new system**.
+   > Figures, labelled exactly: `<label>` (Q3), `<label>` (Q5).
    > **First cut** from the questions in `state.json`.
    > — or —
    > **Redraw** of the existing `visual.html`. Change only what follows; keep everything
@@ -377,7 +433,8 @@ keeps answering and sending while the subagent draws.
    same patch finishes the send as usual (`agent.handled`, `"status": "waiting"`); print
    the terminal line with "visual drawing" in it and return to listening. The page reads
    `drawing`: on a first draw it stays on the questions with the header button reading
-   Visualizing… and flips to the visual by itself when v1 lands; on a redraw it keeps the
+   Visualizing… and, when the user clicked Visualize, flips to the visual by itself when v1 lands
+   (a needed visual you drew unasked never moves them); on a redraw it keeps the
    current version on screen with regenerating… in the strip. Send stays enabled
    throughout.
 3. **While a draw is in flight**, handle sends normally. An answer, reopen, or changed
@@ -395,7 +452,8 @@ keeps answering and sending while the subagent draws.
    and choose its mode under [Subagent or inline](#subagent-or-inline). For a background
    draw, repeat step 1 and in the same patch give
    `"drawing": { "seq": <last handled seq> }` instead of `null`, plus
-   `"queued": null`. Print one line ("grill: visual v3 landed", or "… landed; drawing v4
+   `"queued": null`. A redraw may change figure labels only if you update every question's
+   `figures` in this patch. Print one line ("grill: visual v3 landed", or "… landed; drawing v4
    from 2 queued notes") and return to listening. Never bump without a new file and never let a
    new file land without a bump; the page reloads the iframe only on a bump.
 5. If the subagent fails or the file did not change: on a first draw patch
@@ -432,7 +490,7 @@ the `finish` action when a visual exists. A missing `subagent` means `true` (an 
   unchanged because the queued sends were already acknowledged.
 
 Feedback arrives as `visual-feedback` actions (see Handling a send); sending visual feedback
-explicitly requests a redraw. Answers and question discussions do not. On Finish the visual
+explicitly requests a redraw. Answers and question discussions do so only for a needed visual. On Finish the visual
 is reconciled with the decisions and copied next to the doc.
 
 ## Terminal input
@@ -443,6 +501,23 @@ unambiguous (one open question, or the text names one): record it exactly as a p
 continue as in "Handling a send" from step 3. Its step 6 patch leaves `agent.handled` as it is:
 there was no send. Otherwise ask which question it answers, in one line. The doc path may
 also be changed this way ("write the doc to …" → patch `"doc"`).
+
+## Finish summary
+
+**Finish grill** on the page does not finish: it opens **Grill summary**, the list in
+`summary`, and only the user's confirmation there sends `finish`. The page cannot write that
+list, so you do:
+
+- Write it in the patch that settles the last open question, and rewrite it whole in any later
+  patch that changes a decision. Set `"summary": null` when questions open again, so the user
+  never confirms an old plan.
+- `"summary": ["…", "…"]`: three to ten short bullets in plain words, each one thing that will
+  be different once this is built ("The page stays where it is when you tap an answer"). Merge
+  related answers; it is not a list of the questions, and it has no labels such as Q3, no
+  option letters and no ratings. Inline markdown only.
+- Without it the page says no summary was written yet and still lets the user confirm.
+
+A comment typed in the summary arrives as `summary-comment` (see Handling a send).
 
 ## Finish
 
@@ -494,6 +569,13 @@ the server is running, **not** that the agent is listening. See [Use](README.md#
 page's listener warning and `listenerOf` in `server.mjs` for its heartbeat grace period.
 Keep the gap between waits short.
 
+**Antigravity CLI:** Start with foreground waits of `--timeout 5`. For each
+`run_command`, set `WaitMsBeforeAsync` to `10000` so the command can return
+its result before being handed off as a background task. If you get `RUNNING`,
+retrieve that same task's result before starting another wait. Stay in the same
+agent turn and immediately repeat after exit 3. A background task or a final
+reply asking the user to come back does not keep the interview listening.
+
 Keep this loop active in the current agent turn:
 
 1. On entry and on resume run `node $SKILL/server.mjs pending --session <session>` and drain
@@ -532,7 +614,8 @@ unique keys. When absent from state, it uses the default axes defined in Intervi
 non-empty ratings exist both before and after the patch, even if the ratings are rewritten.
 A supplied `levelReason` must be a string, and every supplied `level` requires a non-blank
 reason. `ratings` must be an object using only the grill's axis keys and the values shown
-below. For the Your-call rule, see Interview method; when changing a rated question to
+below. `reasons` uses the same keys and is required for each `mixed` or `poor` rating on the options
+of any question whose `options` the patch gives; grills written before this rule stay patchable. For the Your-call rule, see Interview method; when changing a rated question to
 `yours`, replace its `options` without ratings in the same patch.
 
 ```jsonc
@@ -540,28 +623,31 @@ below. For the Your-call rule, see Interview method; when changing a rated quest
   "topic": "…", "intent": "why this grill exists, 1-2 sentences", "doc": "docs/x-design.md", "project": "/abs/path", "created": "ISO",
   "agent": { "status": "waiting|working", "since": "ISO", "handled": 3 },
   "note": "optional short sentence shown above the question list",
+  "summary": ["The page stays where it is when you tap an answer", "…", "…"],  // three to ten; what Finish shows once every question is settled
   "finished": { "doc": "docs/x-design.md", "visual": "docs/x-visual.html", "at": "ISO" },  // only after Finish
   "visual": {                                                   // only after a visualize action
     "kind": "prototype|diagram", "version": 3, "at": "ISO",
     "note": "v3: discussion panel moved to the right per Q3",
-    "stale": false,                                            // true after relevant ordinary decisions; no redraw or version bump
+    "stale": false,                                            // true when decisions passed it by and no redraw was started
     "drawing": { "since": "ISO", "seq": 12 },                  // while a draw runs; version is 0 before the first lands
     "queued": ["feedback: make the sidebar collapsible"],      // draw requests that arrived during a draw; next draw takes them
-    "thread": [{ "who": "user|agent", "text": "…", "at": "ISO" }]
+    "thread": [{ "who": "user|agent", "text": "…", "at": "ISO", "figure": "…" }]  // figure: only when about one picture
   },
   "terms": [{ "term": "…", "def": "…", "avoid": ["…"] }],
   "axes": [{ "key": "ux", "name": "User experience" }, …],     // optional; absent = ux, correct, risk, cost
   "questions": [{
     "id": "q7", "round": 4, "deps": ["q2"], "title": "…", "body": "…",
     "figures": ["Q7 · Retry menu"],                             // optional: visual figure labels; one Look at button each
+    "needsVisual": 1,                                           // optional: waits (Picture coming) until the visual reaches this version
     "level": "skim|check|careful|yours", "levelReason": "high stakes, close call",  // levelReason required with level
-    "options": [{ "k": "A", "text": "…", "ratings": { "ux": "good|mixed|poor|na", … } }],  // keys from axes; none on "yours"
+    "options": [{ "k": "A", "text": "…", "ratings": { "ux": "good|mixed|poor|na", … },  // keys from axes; none on "yours"
+                  "reasons": { "ux": "one line" } }],           // required for each mixed or poor rating
     "multi": false,                                             // true: any number of options may be picked
     "rec": { "option": "A", "why": "…" },                       // or { "text": "…", "why": "…" }; multi: { "options": ["A","C"], "why": "…" }
     "status": "open|answered|deferred|reopened", "durable": false, "updated": false,
-    "answer": { "kind": "accept|option|text", "option": "A", "text": "…" },  // multi: { "kind": "accept|option", "options": ["A","C"] }
+    "answer": { "kind": "accept|option|text", "option": "A", "text": "…", "figure": "…" },  // multi: { "kind": "accept|option", "options": ["A","C"] }; figure: the picture it was made on
     "explore": { "at": "ISO", "rows": [{ "option": "A", "pros": ["…"], "cons": ["…"] }] },  // after an explore action
-    "thread": [{ "who": "user|agent", "text": "…", "at": "ISO" }]
+    "thread": [{ "who": "user|agent", "text": "…", "at": "ISO", "figure": "…" }]  // figure: the picture it was made on
   }]
 }
 ```
@@ -572,8 +658,9 @@ Send lines (`events.jsonl`, also printed by `serve`):
 { "type": "send", "seq": 12, "at": "ISO", "session": "/abs/session/folder", "actions": [
   { "q": "q15", "type": "answer", "kind": "accept|option|text", "option": "A", "text": "…" },
   { "q": "q16", "type": "answer", "kind": "accept|option", "options": ["A", "C"] },  // a multi question
-  { "q": "q8",  "type": "thread", "text": "…" },
+  { "q": "q8",  "type": "thread", "text": "…" },   // answer (text), thread and visual-feedback also carry "figure" when made on a picture
   { "q": "q17", "type": "defer" }, { "q": "q3", "type": "reopen" }, { "q": "q9", "type": "explore" },
   { "type": "visualize", "subagent": true }, { "type": "visual-feedback", "text": "…", "subagent": true },
+  { "type": "summary-comment", "text": "…" },   // a comment on the Finish summary: ask more, do not finish
   { "type": "finish", "subagent": true } ] }   // subagent: the page's Use subagent checkbox; absent means true
 ```

@@ -424,13 +424,14 @@ try {
   await page.locator(".item", { hasText: "Q3" }).click();
   await page.locator("#thread-in").fill("final note"); await page.locator("#stage-thread").click();
   await page.locator("#finish").click();
-  check("inline confirm shown", await page.locator("#finish-yes").count() === 1);
+  check("finish opens the summary over the page", await page.locator("#summary").evaluate((d) => d.open && d.matches(":modal")) && (await page.locator("#summary-title").textContent()) === "Grill summary");
+  check("finish sits in the header, away from Send", await page.locator("header #finish").count() === 1 && await page.locator("footer #finish").count() === 0);
   check("confirm keeps the green but stops blinking", await page.locator("#finish-yes.ready").count() === 1
     && (await page.locator("#finish-yes").evaluate((el) => getComputedStyle(el).animationName)) === "none");
   cr = await readable(["#finish-yes", "color"], ["#finish-yes", "backgroundColor"], 4.5);
   check("theme: the green confirm is readable in both themes", cr.ok, cr.extra);
   await page.locator("#finish-no").click();
-  check("cancel keeps the finish button", await page.locator("#finish").count() === 1 && await page.locator("#finish-yes").count() === 0);
+  check("Back closes the summary and keeps the finish button", await page.locator("#finish").isVisible() && await page.locator("#finish-yes").isHidden());
   await page.locator("#finish").click(); await page.locator("#finish-yes").click();
   const finEv = JSON.parse(await srv.nth(7));
   check("finish fires immediately, staged actions first, finish last", finEv.seq === 6 && finEv.actions.length === 2 && finEv.actions[0].type === "thread" && finEv.actions[0].text === "final note" && finEv.actions[1].type === "finish" && finEv.actions[1].subagent === false, JSON.stringify(finEv.actions));
@@ -460,7 +461,7 @@ try {
   await capture("subagent-hidden-finished.png");
   if (evidence) writeFileSync(join(evidence, "page-events.jsonl"), readFileSync(join(session, "events.jsonl")));
   await page.locator("#visualize").click();
-  check("staging locked when finished", await page.locator("#free").count() === 0 && await page.locator("#thread-in").count() === 0 && await page.locator("#finish").count() === 0);
+  check("staging locked when finished", await page.locator("#free").count() === 0 && await page.locator("#thread-in").count() === 0 && await page.locator("#finish").isHidden());
 
   // multi question: options toggle into a set, the recommendation is a set, the send carries options
   s = fixture(); s.agent = { status: "waiting", since: new Date().toISOString(), handled: 6 };

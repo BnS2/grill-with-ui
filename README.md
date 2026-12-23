@@ -81,7 +81,7 @@ you want to. Staged actions and typed drafts survive a reload. **Send N to Agent
 ships staged actions together with text left in any question's discussion or the visual
 feedback box, including questions you navigated away from. These notes count toward the
 Send total and can enable Send on their own; sending clears their boxes. A free-text answer
-is sent only once staged (**Stage text**, or ⌘↩ in its box): until then it stays in its box,
+is sent only once staged (**Stage answer**, or ⌘↩ in its box): until then it stays in its box,
 does not count toward Send, and the footer names the question in a warning. If sending fails, carried notes remain
 staged and removable. **Explore deeper** next to a question's title goes to
 the agent the moment you click it, and the pros and cons table for that question's options
@@ -94,25 +94,49 @@ carefully, or Your call) with a one-line reason; **Levels** in the header explai
 question list puts Decide carefully and Your call first within each round and labels only
 those two. Under each option a row of chips rates it on user experience, technical
 correctness, risk, and cost (green good, yellow mixed, red poor), so the trade-offs read at
-a glance; the agent swaps in its own axes at the start only when those clearly do not fit
+a glance; tap a yellow or red chip, or hover it with a mouse, for the one-line reason; the agent swaps in its own axes at the start only when those clearly do not fit
 the topic. Unrated axes and axes that do not apply show no chip. A Your-call question is
 taste, so it shows the agent's **My lean** and no chips. Older questions without a level
 show no pill; **Levels** is hidden when no question has a level. Rounds without levels
 keep their original order; otherwise, unlevelled questions sort with Check, ties use
 natural question-id order, and the default open-question selection follows that order.
 
+The icon at the top of the question list hides the question to show the list alone, and brings it
+back; clicking the question that is already open does nothing.
+
+A phone shows one thing at a time. The question has the screen, with its discussion below it;
+**Questions** in the header, which also says where you are (**Q9 of 9**), opens the list as a screen
+of its own, and a tap on a row opens that question, or goes back to the one you were on where you
+left it. The agent's note is two lines above the question; tap it for the rest.
+The agent's state is in words in the header (**Waiting for you**, **Working · 0:12**). **⋯** opens a
+menu over the page: one row for each control with its state, then the agent's state, the intent and
+the note in full. Every text box is one full-width box, with **Add image** and its action in a row
+joined below the text.
+
 **Visualize** in the header asks the agent for one picture of the design so far: an
 interactive HTML prototype when the topic is a UI, an architecture or flow diagram
 otherwise. When the topic is a change to an existing app, the prototype is drawn inside the
 real page it changes, with the app's own look. It appears in place of the question list,
-with its own feedback thread on the right. On a screen at least 1100 px wide the visual view is
+with its comments on the right. For a UI topic the agent draws a picture a question needs without
+being asked; only the questions that need it wait, marked **Picture coming**, and they can be
+answered without it if the draw fails.
+
+The two views stay in step. From a question, the switch and **Look at** open that question's
+picture; switching back returns to the same question, also when several share the picture. The
+panel then reads **Commenting for Q3**, and the box offers the question's own two
+buttons: **Stage answer**, or **Add to discussion** (a message in that question's discussion). A comment on a picture shows on every
+question that uses it, with where it was typed; one typed under a board, inside the visual, can be
+staged as the answer from there too.
+
+On a screen at least 1100 px wide the visual view is
 **Side by side** by default: the visual on the left, the current question's card and the right
-panel on the right, whose buttons switch it between the visual's feedback and the question's
-discussion. **Side by side** in the header is a setting, not a view: it shows pressed while the
+panel on the right, whose buttons switch it between feedback on the whole visual and the
+question's comments. **Side by side** in the header is a setting, not a view: it shows pressed while the
 setting is on, in either view, and pressing it turns the card beside the visual off or on
 without switching views. Narrower screens show the visual alone and hide the button. Once a
 visual exists, the header button (on a phone, a button in the sticky footer, in reach at any
-scroll position) names the view it switches to, **Visual · v2** or **Questions**, and the **V**
+scroll position) names the view it switches to, **Visual · v2** or **Questions** (on a phone, the
+question it returns to, such as **Question Q9**), and the **V**
 key does the same (not while typing in a box, with a modifier held, or while an image or clip is
 full screen). Keyboard shortcuts show as keycaps on the control they press; touch screens and
 phone-width windows hide them:
@@ -121,22 +145,23 @@ phone-width windows hide them:
 | --- | --- |
 | **V** | switch between the questions and the visual |
 | **S** | turn **Side by side** on or off (the setting only; screens 1100 px and wider) |
-| **F** / **D** | side by side, show the visual's feedback / the question's discussion in the right panel |
+| **F** / **D** | in the visual view, show the whole visual's feedback / the question's comments in the right panel |
 | **T** | open or close **Terms** |
 | **L** | open or close **Levels** (once a question has a level) |
 | **M** | change the theme (system, light, dark) |
 | **⌘↩** | send (in a compose box, the first press stages its draft) |
-| **esc**, **← →**, **space** | close, step through, and play or pause in the full-screen view |
+| **esc**, **← →**, **space** | close, step through, and play or pause in the full-screen view (**↑ ↓** move a zoomed image) |
 
 The one-letter keys do nothing while you type in a box, with a modifier held, on key repeat, or
 while an image or clip is full screen. While focus is inside the visual, all seven reach the page
 when the visual forwards them as a `grill-key` message (described below).
-Each view comes back where you left it; **Look at** and a
-visual's way back to a question go straight to their target. Undecided parts are drawn from the
+The questions view comes back where you left it. Full screen, pinch, drag and double-tap (or
+double-click, or a trackpad pinch) zoom the picture only and a swipe shows the next one;
+**Previous**, **Next** and **Zoom in** / **Reset zoom** do the same without a gesture. Undecided parts are drawn from the
 recommendations and marked "assumed"; feedback you add there ships with your next Send and
 redraws it; a note that contradicts an answered question reopens that question rather than
-silently changing your answer. Ordinary answers and question discussions do not regenerate
-the visual or delay the next round. When decisions change what it shows, it is marked
+silently changing your answer. Answers never delay the next round. When they change a picture an
+open question needs, the agent redraws it in the background; any other visual is marked
 **Out of date**; click **Regenerate** to include the latest decisions. Each requested redraw
 has a version number and a one-line change note. **Use subagent** is checked by default:
 the agent briefs a subagent so hundreds of lines of markup stay out of the interview's
@@ -152,9 +177,15 @@ The checkbox hides when the grill is finished. Finish reconciles and copies the 
 visual next to the design doc as
 `docs/<topic>-visual.html`.
 
-**Finish grill** sends at once (after an inline confirm), including the same pending items
-as Send; the agent writes the design doc to the path shown in the header (default
-`docs/<topic>-design.md` in your project) and stops.
+**Finish grill** sits in the header, away from Send, and writes nothing by itself. It opens
+**Grill summary**: a short list, written by the agent once every question is settled, of what
+will change, plus one comment box for the whole plan. **Confirm and write the doc** sends at once,
+including the same pending items as Send; the agent writes the design doc to the path shown in
+the header (default `docs/<topic>-design.md` in your project) and stops. With a comment in the box
+the button reads **Send comments, ask me more** instead: the comment goes back (with the pending
+items), the agent asks more questions, and the next Finish shows the updated summary. **Back** or
+esc closes it and keeps the comment. The summary also names questions still open and items not in
+it yet; when the agent has written none, it says so.
 
 To pick up an unfinished grill, in the same project:
 
@@ -318,8 +349,10 @@ every action's place at once and stays on across clips. Up to 500 actions are re
 presses Send, and feedback is refused once the grill is finished. Back the other way, the page posts `{type: "grill-show", label}` when a question's **Look at**
 button opens the visual, so a visual can scroll to and highlight the figure with that label, and the page
 posts `{type: "grill-staged", notes, locked, figures}` to the frame when it loads and whenever the staged
-notes, the finished state or the questions' figures change; `figures` lists `{label, id}`, the
-first question naming each figure label, so a visual can offer a way back to it. While an image is full screen, the left and right arrow keys
+notes, the finished state or the way back changes; `figures` lists `{label, id}`, the question to go back
+to from each figure label (the current one if it names the figure, else the one it was opened from, else the
+first), so a visual can offer it. The page also sends `grill-show` when the switch opens a question's
+picture and after a reload. While an image is full screen, the left and right arrow keys, the Previous and Next buttons and a swipe
 post `{type: "grill-zoom-step", dir}` (`-1` or `1`), and a visual that knows its images answers
 with `grill-zoom` for the previous or next one in the same group, or nothing at either end. A visual made of exported design boards uses these for a
 comment box under each board with Undo, and a full-screen view on tap.
@@ -335,6 +368,7 @@ PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/manual
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/subagent-toggle.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/listener.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/view-switch.e2e.mjs
+PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/mobile-layout.e2e.mjs
 ```
 
 The page check needs Playwright with Chromium; point `PLAYWRIGHT_PKG` at an existing install
@@ -344,7 +378,11 @@ server restart, finished state).
 The view-switch check covers the header and phone footer switch, the V key, Side by side as a
 setting apart from the view (S), the one-letter shortcuts S, F, D, T, L and M with their
 keycaps, keys forwarded from the visual as `grill-key`, a visual's way back to a question, S, D,
-T and M acting only when their control is on screen, and each view keeping its scroll position.
+T and M acting only when their control is on screen, and the questions view keeping its scroll position.
+The mobile-layout check runs at 390x844, 360x780 and 1280 wide and covers the page keeping its
+place, the visual and tall images fitting the screen, the two views staying in step, comments on a
+picture, rating reasons, the list icon, Picture coming, full-screen gestures and buttons, and the
+Finish summary. It is Chromium's phone emulation, not iPhone Safari.
 The manual-visual check covers explicit regeneration and sandbox isolation both in the
 iframe and in a separate tab. The focused toggle check covers both drawing modes, the
 choice at Send time, and per-grill persistence. The listener check starts a `serve --detach`
