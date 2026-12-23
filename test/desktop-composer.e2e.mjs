@@ -117,7 +117,7 @@ try {
     await page.locator("#finish").click(); await page.locator("#summary[open]").waitFor();
     await box("summary-in", "beside", "summary comment");
     await page.locator("#summary-in").fill(LONG); await page.locator("#finish-no").click(); await page.locator("#finish").click(); await settle();
-    check(`${at} summary comment: reopening shows the whole draft`, !(await geo("summary-in")).scrolls);
+    check(`${at} summary comment: reopening shows the whole draft`, !(await geo("summary-in")).scrolls && (await page.locator("#summary-in").inputValue()) === LONG);
     check(`${at} no page errors`, errors.length === 0, errors.join(" | "));
     await ctx.close();
   }

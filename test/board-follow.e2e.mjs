@@ -42,7 +42,9 @@ try {
   };
   const page = await open(1440), frame = (p) => p.frameLocator("#visual-frame").locator("body");
   const post = async (data, p = page) => { await frame(p).evaluate((_, d) => parent.postMessage(d, "*"), data); await p.waitForTimeout(150); };
-  const board = (label, by, p) => post({ type: "grill-board", label, by }, p);
+  // like the board page, a report names the last jump (grill-show) the visual has received
+  const lastJump = (p) => frame(p).evaluate(() => window.got.filter((m) => m.type === "grill-show").at(-1)?.n || 0);
+  const board = async (label, by, p = page, n) => post({ type: "grill-board", label, by, n: n ?? await lastJump(p) }, p);
   const right = async (p = page) => ({ card: await p.locator(".card h2").textContent(), head: await p.locator("aside .head").textContent() });
   const on = (r, q, label) => r.card === `Question ${q}` && r.head.includes(`Commenting for ${q}`) && r.head.includes(label);
   const shows = () => frame(page).evaluate(() => window.got.filter((m) => m.type === "grill-show").length);
@@ -83,9 +85,48 @@ try {
 
   // a choice made on the right wins over a scroll that was still settling
   await page.locator("#thread-in").evaluate((t) => t.blur());
-  await page.locator("[data-fig]", { hasText: "S1 · List" }).click(); await board("S2 · Card", "scroll");
+  const earlier = await lastJump(page);
+  await page.locator("[data-fig]", { hasText: "S1 · List" }).click(); await board("S2 · Card", "scroll", page, earlier);
   check("Look at is not undone by a scroll reported just after it", on(await right(), "Q1", "S1 · List"), JSON.stringify(await right()));
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(700); await board("S2 · Card", "scroll", page, earlier);
+  check("nor by one a slow visual reports late, from before the jump reached it", on(await right(), "Q1", "S1 · List"), JSON.stringify(await right()));
+  await board("S2 · Card", "scroll");
+  check("a scroll after the jump arrived is followed", on(await right(), "Q2", "S2 · Card"), JSON.stringify(await right()));
+  await page.evaluate(() => new Promise((r) => { const f = document.getElementById("visual-frame"); showPending = null; setPanel("visual"); f.addEventListener("load", r, { once: true }); f.src = f.src; })); await page.waitForTimeout(200);
+  await board("S1 · List", "scroll");
+  check("a reloaded visual that was sent to no board is followed too", on(await right(), "Q1", "S1 · List"), JSON.stringify(await right()));
+
+  // focus on the right: a box that is only focused, or was just staged from, does not stop the following
+  const inBox = () => page.evaluate(() => ({ id: document.activeElement.id, value: document.activeElement.value, caret: document.activeElement.selectionStart }));
+  await page.locator("#thread-in").click(); await board("S2 · Card", "scroll");
+  check("an empty focused box does not hold the question", on(await right(), "Q2", "S2 · Card") && (await inBox()).id === "thread-in", JSON.stringify(await inBox()));
+  await page.keyboard.type("on two"); await page.keyboard.press("Meta+Enter"); await page.waitForTimeout(100); await board("S1 · List", "scroll");
+  check("nor does a box just staged from", on(await right(), "Q1", "S1 · List") && (await page.evaluate(() => local.staged.q2.thread.length)) === 1, JSON.stringify(await right()));
+  await page.keyboard.press("Space"); await board("S2 · Card", "scroll"); await page.keyboard.type("lead");
+  check("words begun with a space stay in the question they were begun in", on(await right(), "Q1", "S1 · List") && (await inBox()).value === " lead", JSON.stringify([await right(), await inBox()]));
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Backspace");
+  await board("S2 · Card", "scroll"); await page.keyboard.type("again");
+  check("and so do words typed over ones just deleted", on(await right(), "Q1", "S1 · List") && (await inBox()).value === "again", JSON.stringify([await right(), await inBox()]));
+  await page.locator("#thread-in").fill(""); await page.waitForTimeout(1100);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.imeSetComposition", { text: "に", selectionStart: 1, selectionEnd: 1 });
+  await board("S2 · Card", "scroll"); await cdp.send("Input.insertText", { text: "日" });
+  check("an IME composition is not moved or cut off", on(await right(), "Q1", "S1 · List") && (await inBox()).value === "日", JSON.stringify([await right(), await inBox()]));
+
+  // following into a question that has a draft: the box was filled by the page, not by typing now
+  await page.locator("#thread-in").fill(""); await page.evaluate(() => { (local.drafts.q2 ||= {}).thread = "kept"; local.drafts.q2.figure = "S2 · Card"; save(); }); await page.waitForTimeout(1100);
+  await board("S2 · Card", "scroll");
+  check("following into a drafted question puts the caret after the draft", on(await right(), "Q2", "S2 · Card") && (await inBox()).value === "kept" && (await inBox()).caret === 4, JSON.stringify(await inBox()));
+  await board("S1 · List", "scroll");
+  check("and that draft does not hold the question", on(await right(), "Q1", "S1 · List"), JSON.stringify(await right()));
+  await board("S2 · Card", "scroll"); await page.keyboard.type("!"); await page.waitForTimeout(1100); await board("S1 · List", "scroll");
+  check("until it is typed in", on(await right(), "Q2", "S2 · Card") && (await inBox()).value === "kept!", JSON.stringify([await right(), await inBox()]));
+  await page.locator("#thread-in").fill(""); await page.waitForTimeout(1100);
+
+  // the box typed in is gone after the switch: its keys must not become one-letter shortcuts
+  await page.evaluate(() => setPanel("visual")); await page.locator("#feedback-in").click(); await board("S1 · List", "scroll"); await page.keyboard.type("so");
+  check("focus moves on with the box, so typing never runs a shortcut", on(await right(), "Q1", "S1 · List") && (await inBox()).value === "so" && await page.evaluate(() => splitOn()), JSON.stringify([await right(), await inBox()]));
+  await page.locator("#thread-in").fill(""); await page.locator("#thread-in").evaluate((t) => t.blur());
 
   // an older board page only sends the comment itself
   await post({ type: "grill-feedback", text: "S2 · Card: from an older board page" });

@@ -968,15 +968,15 @@ new ResizeObserver(() => { if (narrow()) measureChrome(); }).observe(document.qu
 // figure whose label matches and highlights it; a visual without that message just opens).
 // The frame may still be loading (its listener not yet there), so the label is also replayed
 // once on its next load, if that comes within a few seconds.
-let showPending = null;
-const postShow = (label) => { const w = $("visual-frame").contentWindow; if (w) w.postMessage({ type: "grill-show", label }, "*"); };
+let showPending = null, jumps = 0; // jumps: the number of the last grill-show; a visual returns it in grill-board
+const postShow = (label) => { const w = $("visual-frame").contentWindow; if (w) w.postMessage({ type: "grill-show", label, n: jumps }, "*"); };
 function showFigure(label) {
   if (selected) { figPick[selected] = label; cameFrom[label] = selected; }
   local.view = "visualize"; jump = "visual"; commit();
   showWhenReady(label);
 }
 function showWhenReady(label) {
-  showPending = { label, until: Date.now() + 5000 }; holdFollow = Date.now() + 400;
+  jumps++; showPending = { label, until: Date.now() + 5000 }; holdFollow = Date.now() + 400;
   requestAnimationFrame(() => requestAnimationFrame(() => postShow(label)));
 }
 // The card beside the visual changed question: the visual follows.
@@ -984,17 +984,26 @@ function followPicture() { const f = isSplit() && pictureOf(byId(selected)); if 
 // And the other way: side by side, the right side follows the board you comment on or scroll to
 // (grill-board), without moving the boards or the focus. It waits while you type on the right, and a board
 // no question names changes nothing. A draft keeps its question on the board it was typed on.
-let holdFollow = 0; // the page has just sent the visual to a board: a scroll still settling there is not a choice
+let holdFollow = 0; // the same guard by time, for a visual whose reports carry no jump number (n)
 function followBoard(label) {
   const link = figureLinks().find((f) => f.label === label);
   if (!link || !isSplit() || !$("zoom").hidden || $("summary").open) return;
-  const box = document.activeElement;
-  if (box?.tagName === "TEXTAREA" && box.closest("main, aside") && box.value.trim()) return;
+  const box = document.activeElement, inBox = box?.tagName === "TEXTAREA" && !!box.closest("main, aside");
+  if (inBox && (box.value ? box.value !== landed : Date.now() - emptied < 1000)) return;
   const q = byId(link.id), draft = local.drafts[q.id] || {}, was = pictureOf(q);
   figPick[q.id] = (draft.thread || "").trim() && figuresOf(q).includes(draft.figure) ? draft.figure : label;
   if (q.id !== selected) { selected = q.id; panelPick = null; jump = "question"; } else if (pictureOf(q) === was) return;
   render();
+  if (!inBox) return;
+  // The box may be another question's now, or gone: typing goes on at the end of its draft, never into the shortcuts.
+  const now = document.activeElement?.tagName === "TEXTAREA" ? document.activeElement : $("thread-in") || $("free");
+  if (now) { now.focus({ preventScroll: true }); now.setSelectionRange(now.value.length, now.value.length); landed = now.value; }
 }
+// Only focus on the right does not hold the question (it stays there after staging); text in the box does, and so
+// does having just deleted it all. A draft that following itself opened (landed) holds once you type or click in it.
+let landed = null, emptied = 0;
+document.addEventListener("input", (e) => { if (e.target.tagName === "TEXTAREA") { landed = null; emptied = e.target.value ? 0 : Date.now(); } }, true);
+document.addEventListener("pointerdown", (e) => { if (e.target.tagName === "TEXTAREA") landed = null; }, true);
 // The visual mirrors the staged feedback notes (its own boards' comments with Undo); this page stays the only owner.
 // It also gets, per figure label, the question to go back to (grill-open-question): the current one if
 // it names the figure, else the one the figure was last opened from, else the first that names it.
@@ -1675,7 +1684,8 @@ addEventListener("message", (e) => {
   if (d.type === "grill-feedback" && typeof d.text === "string" && d.text.trim() && d.text.length <= 4000 && !locked()) {
     local.vfeedback.push(d.text.trim()); followBoard(splitLabel(d.text.trim()).figure); commit();
   } else if (d.type === "grill-board" && typeof d.label === "string") {
-    if (d.by !== "scroll" || Date.now() > holdFollow) followBoard(d.label);
+    // a scroll from before the last jump reached the visual is not a choice, however late it is reported
+    if (d.by !== "scroll" || (Number.isInteger(d.n) ? d.n >= jumps : Date.now() > holdFollow)) followBoard(d.label);
   } else if (d.type === "grill-open-question" && typeof d.id === "string" && byId(d.id)) {
     openQuestion(d.id);
   } else if (d.type === "grill-key" && typeof d.key === "string") {
@@ -1725,7 +1735,7 @@ $("visual-frame").addEventListener("load", () => {
   syncVisual();
   // a reload or a new version starts at the top: bring back the picture you were on
   const picture = activeView() === "visualize" && !panelIsVisual() ? pictureOf(byId(selected)) : null;
-  if (showPending && Date.now() < showPending.until) postShow(showPending.label); else if (picture) postShow(picture);
+  if (showPending && Date.now() < showPending.until) postShow(showPending.label); else if (picture) postShow(picture); else jumps = 0;
   showPending = null;
 });
 // ---- the full-screen picture: pinch, drag and double-tap move the image only ----
