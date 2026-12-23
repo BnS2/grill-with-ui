@@ -1719,6 +1719,8 @@ addEventListener("resize", () => { if (!$("zoom").hidden) zoomSet(zs, zx, zy); }
     } else if (g.touch && !g.zoomed && !g.edge && Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) zoomStep(dx < 0 ? 1 : -1);
   };
   zoomPane.addEventListener("pointerup", end); zoomPane.addEventListener("pointercancel", end);
+  // a drag here is ours alone: Chrome would also take it as a fling, and spend the next tap (Next, Reset zoom) on stopping it
+  zoomPane.addEventListener("touchmove", (e) => { if (pts.size && e.cancelable) e.preventDefault(); }, { passive: false });
   // a trackpad pinch arrives as a wheel with ctrlKey; a plain wheel moves a zoomed picture
   zoomPane.addEventListener("wheel", (e) => { if (!$("zoom-video").hidden) return; e.preventDefault();
     if (e.ctrlKey) zoomAbout(zs * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY); else if (zs > 1) zoomSet(zs, zx - e.deltaX, zy - e.deltaY); }, { passive: false });
