@@ -998,13 +998,17 @@ function followBoard(label) {
 // The visual mirrors the staged feedback notes (its own boards' comments with Undo); this page stays the only owner.
 // It also gets, per figure label, the question to go back to (grill-open-question): the current one if
 // it names the figure, else the one the figure was last opened from, else the first that names it.
+// answers are the staged answers made on a figure; answerable, the figures whose question can take one now.
 let sentLocked = null, sentFigures = null;
+const answerable = () => (locked() ? [] : figureLinks().filter((f) => !pictureComing(byId(f.id))).map((f) => f.label));
+const figureAnswers = () => Object.entries(local.staged).filter(([, s]) => s.answer && s.answer.figure).map(([id, s]) => ({ label: s.answer.figure, id, text: s.answer.text }));
+const figureState = () => JSON.stringify([figureLinks(), answerable()]);
 const figureLinks = () => { const out = [], seen = new Set();
   const names = (id, f) => figuresOf(byId(id)).includes(f);
   for (const q of qs()) for (const f of figuresOf(q)) if (!seen.has(f)) { seen.add(f); out.push({ label: f, id: names(selected, f) ? selected : names(cameFrom[f], f) ? cameFrom[f] : q.id }); }
   return out; };
-function syncVisual() { const w = $("visual-frame").contentWindow; sentLocked = locked(); const figures = figureLinks(); sentFigures = JSON.stringify(figures);
-  if (w) w.postMessage({ type: "grill-staged", notes: local.vfeedback.slice(), locked: sentLocked, figures, desktop: !narrow() }, "*"); }
+function syncVisual() { const w = $("visual-frame").contentWindow; sentLocked = locked(); sentFigures = figureState();
+  if (w) w.postMessage({ type: "grill-staged", notes: local.vfeedback.slice(), locked: sentLocked, figures: figureLinks(), answers: figureAnswers(), answerable: answerable(), desktop: !narrow() }, "*"); }
 // ---- pending: sent, not yet recorded by the agent (agent.handled < seq) ----
 const pendingActions = (id) => local.pending.flatMap((p) => p.actions.filter((a) => a.q === id));
 const lastPending = () => local.pending[local.pending.length - 1] || null;
@@ -1042,6 +1046,23 @@ function carryTyped() {
 }
 function stageFeedback(text) { if (uploading) return; local.vfeedback.push(text); if (local.drafts.__visual) delete local.drafts.__visual.thread; commit(); }
 function removeFeedback(i) { local.vfeedback.splice(i, 1); commit(); }
+// A comment added under a board becomes a question's answer: it moves, so it is never sent twice. Words it
+// replaces are kept: an answer made on a board is a comment there again, one typed in the card is back in its box.
+function useAsAnswer(i, id) {
+  if (uploading || locked() || pictureComing(byId(id))) return;
+  const n = splitLabel(local.vfeedback.splice(i, 1)[0]), old = (local.staged[id] || {}).answer;
+  if (old && old.kind === "text") {
+    if (old.figure) local.vfeedback.push(`${old.figure}: ${old.text}`);
+    else { const d = (local.drafts[id] ||= {}); d.free = [old.text, typed(d, "free")].filter(Boolean).join("\n"); }
+  }
+  stageAnswer(id, { kind: "text", text: n.text, figure: n.figure });
+}
+// Undo on the board: the answer is a comment again; Undo on that comment removes it.
+function undoFigureAnswer(id, text) {
+  const a = byId(id) && (local.staged[id] || {}).answer;
+  if (!a || !a.figure || a.text !== text) return;
+  local.vfeedback.push(`${a.figure}: ${a.text}`); clearStaged(id);
+}
 function buildActions() {
   const out = [];
   for (const [q, s] of Object.entries(local.staged)) {
@@ -1145,7 +1166,7 @@ function render() { const y = scrollY, place = placeOf(); shownStuck = drawStuck
   if (changed && shownView && narrow()) viewScroll[shownView] = y;
   if (changed) shownView = activeView(); else if (!jump) keepPlace(place);
   if (changed || jump) { settling = true; requestAnimationFrame(settleView); }
-  if (locked() !== sentLocked || JSON.stringify(figureLinks()) !== sentFigures) syncVisual(); }
+  if (locked() !== sentLocked || figureState() !== sentFigures) syncVisual(); }
 function tick() { renderStatus(); renderSend(); renderFinish(); }
 function withFocus(fn) {
   const act = document.activeElement; const keep = act && act.tagName === "TEXTAREA" ? { id: act.id, s: act.selectionStart, e: act.selectionEnd } : null;
@@ -1479,8 +1500,7 @@ function renderAside() {
   aside.querySelectorAll("[data-rm]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); removeThread(q.id, Number(a.dataset.rm)); }));
   aside.querySelectorAll("[data-rma]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); clearStaged(q.id); }));
   aside.querySelectorAll("[data-rmf]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); removeFeedback(Number(a.dataset.rmf)); }));
-  aside.querySelectorAll("[data-use]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); if (uploading) return;
-    const n = splitLabel(local.vfeedback.splice(Number(a.dataset.use), 1)[0]); stageAnswer(q.id, { kind: "text", text: n.text, figure: n.figure }); }));
+  aside.querySelectorAll("[data-use]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); useAsAnswer(Number(a.dataset.use), q.id); }));
   bindPanelTabs(aside);
   if (lk) return;
   $("stage-thread").onclick = () => { const t = $("thread-in").value.trim(); if (t) stageThread(q.id, t, picture); };
@@ -1644,8 +1664,8 @@ document.addEventListener("keydown", (e) => {
 });
 poll();
 // Message bridge for the visual. The visual runs in a sandboxed frame with an opaque origin, so
-// it cannot touch this page; it may ask only to stage or unstage a feedback note (the user still
-// presses Send), to upload an image for a note, to show one of its images full screen, to open a
+// it cannot touch this page; it may ask only to stage or unstage a feedback note, also as the answer to
+// its figure's question (the user still presses Send), to upload an image for a note, to show one of its images full screen, to open a
 // question this page has (by id), to say which board you are on (grill-board), or to run a one-letter
 // shortcut pressed inside it (grill-key). Messages from anything
 // but that frame are ignored, and no request sends anything to the agent.
@@ -1663,6 +1683,11 @@ addEventListener("message", (e) => {
     shortcut(d.key);
   } else if (d.type === "grill-unstage" && typeof d.text === "string" && !locked()) {
     const i = local.vfeedback.lastIndexOf(d.text); if (i >= 0) { local.vfeedback.splice(i, 1); commit(); }
+  } else if (d.type === "grill-stage-answer" && typeof d.text === "string" && !locked()) {
+    const i = local.vfeedback.lastIndexOf(d.text), label = splitLabel(d.text).figure, link = figureLinks().find((f) => f.label === label);
+    if (i >= 0 && link) { followBoard(label); useAsAnswer(i, link.id); }
+  } else if (d.type === "grill-unstage-answer" && typeof d.id === "string" && typeof d.text === "string" && !locked()) {
+    undoFigureAnswer(d.id, d.text);
   } else if (d.type === "grill-attach" && typeof d.data === "string" && /^data:image\/[\w.+-]+;base64,/.test(d.data) && d.data.length <= 16e6 && !locked()) {
     // the frame cannot reach /attach itself (its origin is opaque), so the page uploads for it
     const frame = e.source, id = String(d.id || "").slice(0, 64);

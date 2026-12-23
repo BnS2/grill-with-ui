@@ -1,10 +1,11 @@
 // Side by side, the right side follows the board you are on: commenting on a board, or scrolling to it,
-// opens its question there. The visual says so with grill-board; this suite plays the visual's part, so
+// opens its question there, and an added board comment can be staged as that question's answer from its own
+// row. The visual says so with grill-board and grill-stage-answer; this suite plays the visual's part, so
 // each guard is checked against the page alone (the board page's own part is tested where it is built).
 // PLAYWRIGHT_PKG=/path/to/@playwright/test/index.mjs node test/board-follow.e2e.mjs
 // Optional GRILL_EVIDENCE_DIR saves screenshots.
 import { spawn, execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -95,6 +96,59 @@ try {
     const p = await open(width), was = await p.locator("aside .head").textContent();
     await board("S2 · Card", "comment", p); await board("S2 · Card", "scroll", p);
     check(`${width} wide, with no question beside the visual, nothing follows`, (await p.locator("aside .head").textContent()) === was);
+  }
+
+  // ---- Stage answer on an added board comment (grill-stage-answer), and its Undo ----
+  const events = () => readFileSync(join(session, "events.jsonl"), "utf8").trim().split("\n").filter(Boolean).map(JSON.parse);
+  for (const width of [1440, 390]) {
+    const p = await open(width), at = `answer, ${width} wide:`;
+    const told = async () => (await frame(p).evaluate(() => window.got.filter((m) => m.type === "grill-staged").at(-1)));
+    const stored = () => p.evaluate(() => ({ staged: local.staged, notes: local.vfeedback, drafts: local.drafts }));
+    const add = (text) => post({ type: "grill-feedback", text }, p), stage = (text) => post({ type: "grill-stage-answer", text }, p);
+    const undo = (a) => post({ type: "grill-unstage-answer", id: a.id, text: a.text }, p);
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const image = "Like this\n[image: attachments/0123456789abcdef.png]";
+
+    check(`${at} the visual hears which boards can answer`, same((await told()).answerable, ["S1 · List", "S3 · Shared", "S2 · Card"]), JSON.stringify((await told()).answerable));
+    await add("S2 · Card: " + image); await stage("S2 · Card: " + image);
+    let s = await stored(), m = await told();
+    check(`${at} the comment becomes its question's answer, image and all, and is no longer a comment`, same(s.staged.q2, { answer: { kind: "text", text: image, figure: "S2 · Card" } }) && !s.notes.length, JSON.stringify(s));
+    check(`${at} the visual hears it is the answer`, same(m.answers, [{ label: "S2 · Card", id: "q2", text: image }]) && !m.notes.length, JSON.stringify(m));
+    check(`${at} it counts once`, (await p.locator("#send").textContent()).includes("Send 1"), await p.locator("#send").textContent());
+    if (width > 1100) check(`${at} the right side shows it as the answer`, on(await right(p), "Q2", "S2 · Card") && (await p.locator("aside .msgs").innerText()).toLowerCase().includes("staged as your answer"));
+
+    await add("S2 · Card: a better answer"); await stage("S2 · Card: a better answer"); s = await stored();
+    check(`${at} a new answer replaces it, and the replaced words go back to being a comment`, s.staged.q2.answer.text === "a better answer" && same(s.notes, ["S2 · Card: " + image]), JSON.stringify(s));
+    await undo((await told()).answers[0]); s = await stored(); m = await told();
+    check(`${at} Undo takes back the answer and keeps the comment`, !s.staged.q2 && s.notes.includes("S2 · Card: a better answer") && !m.answers.length, JSON.stringify(s));
+
+    await p.evaluate(() => { stageAnswer("q1", { kind: "text", text: "typed in the card" }); });
+    await add("S1 · List: from the board"); await stage("S1 · List: from the board"); s = await stored();
+    check(`${at} an answer typed in the card goes back to its box when replaced`, s.staged.q1.answer.text === "from the board" && s.drafts.q1.free === "typed in the card", JSON.stringify(s));
+    await undo({ id: "q1", text: "from the board" }); await p.evaluate(() => { stageAnswer("q1", { kind: "accept", option: "A" }); });
+    await stage("S1 · List: from the board"); s = await stored();
+    check(`${at} it replaces a picked option`, s.staged.q1.answer.text === "from the board" && !s.staged.q1.answer.option, JSON.stringify(s));
+
+    await add("S4 · Nobody's: hello"); const was = JSON.stringify(await stored());
+    await stage("S4 · Nobody's: hello"); await stage("S2 · Card: never added"); await stage(7); await post({ type: "grill-stage-answer" }, p);
+    await undo({ id: "q1", text: "other words" }); await undo({ id: "nope", text: "x" }); await undo({});
+    check(`${at} a board with no question, or a message that matches nothing, changes nothing`, JSON.stringify(await stored()) === was && !(await told()).answerable.includes("S4 · Nobody's"), JSON.stringify(await stored()));
+
+    cli(["patch", "--session", session], JSON.stringify({ visual: { drawing: { seq: 1 } }, questions: [{ id: "q2", needsVisual: 9 }] }));
+    await p.waitForFunction(() => pictureComing(byId("q2"))); await p.waitForTimeout(150);
+    await stage("S2 · Card: a better answer");
+    check(`${at} no answer while its picture is coming`, !(await told()).answerable.includes("S2 · Card") && !(await stored()).staged.q2);
+    cli(["patch", "--session", session], JSON.stringify({ visual: { drawing: null }, questions: [{ id: "q2", needsVisual: null }] }));
+    await p.waitForFunction(() => !pictureComing(byId("q2"))); await p.waitForTimeout(150);
+
+    const sent = events().length;
+    await p.locator("#send").click(); await p.waitForFunction(() => local.pending.length > 0);
+    for (let i = 0; i < 40 && events().length === sent; i++) await p.waitForTimeout(50);
+    const actions = events().at(-1).actions;
+    check(`${at} it is sent once, as the answer`, actions.filter((a) => (a.text || "").includes("from the board")).length === 1 && actions.some((a) => a.type === "answer" && a.q === "q1" && a.text === "from the board" && a.figure === "S1 · List"), JSON.stringify(actions));
+    cli(["patch", "--session", session], JSON.stringify({ agent: { status: "waiting", handled: events().length } }));
+    check(`${at} no page errors`, p.errors.length === 0, p.errors.join(" | "));
+    await p.close();
   }
 } finally {
   if (browser) await browser.close();
