@@ -1018,7 +1018,7 @@ test("patch: a mixed or poor rating needs a one-line reason; good and na do not;
   rejected(session, opt({ risk: "poor" }), /q1\.options\[0\]\.reasons\.risk is required with a poor rating/);
   rejected(session, opt({ ux: "mixed" }, { risk: "wrong axis" }), /q1\.options\[0\]\.reasons\.ux is required with a mixed rating/);
   rejected(session, opt({ ux: "mixed" }, { ux: "  " }), /reasons\.ux is required/);
-  rejected(session, opt({ ux: "mixed" }, { ux: "two\nlines" }), /reasons\.ux is required.*one line/);
+  for (const br of ["\n", "\r", "\u2028", "\u2029"]) rejected(session, opt({ ux: "mixed" }, { ux: `two${br}lines` }), /reasons\.ux is required.*one line/);
   rejected(session, opt({ ux: "good" }, { speed: "x" }), /reasons\.speed.*axes/);
   rejected(session, opt({ ux: "good" }, "why"), /reasons must be an object/);
   // a new question is held to it too

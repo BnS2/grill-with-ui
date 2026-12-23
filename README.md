@@ -118,8 +118,8 @@ interactive HTML prototype when the topic is a UI, an architecture or flow diagr
 otherwise. When the topic is a change to an existing app, the prototype is drawn inside the
 real page it changes, with the app's own look. It appears in place of the question list,
 with its comments on the right. For a UI topic the agent draws a picture a question needs without
-being asked; only that question waits, marked **Picture coming**, and it opens by itself if the
-draw fails.
+being asked; only the questions that need it wait, marked **Picture coming**, and they can be
+answered without it if the draw fails.
 
 The two views stay in step. From a question, the switch and **Look at** open that question's
 picture; switching back returns to the same question, also when several share the picture. The

@@ -904,7 +904,7 @@ function validateReasons(p, next) {
       for (const [k, v] of Object.entries(o.ratings || {})) {
         if (v !== "mixed" && v !== "poor") continue;
         const why = o.reasons?.[k];
-        if (typeof why !== "string" || !why.trim() || /[\r\n]/.test(why.trim())) bad(`${q.id}.options[${i}].reasons.${k} is required with a ${v} rating: one line saying why ${k} is ${v}`);
+        if (typeof why !== "string" || !why.trim() || /[\r\n\u2028\u2029]/.test(why.trim())) bad(`${q.id}.options[${i}].reasons.${k} is required with a ${v} rating: one line saying why ${k} is ${v}`);
       }
     });
   }

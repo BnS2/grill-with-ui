@@ -124,7 +124,8 @@ GRILL_PATCH
    each with lettered options, a level, ratings, one recommendation, and a one-paragraph why
    (see Interview method), plus any `terms`, `axes` if the default four do not fit the topic,
    and `"agent": { "status": "waiting" }`. When the topic is a UI and a question needs a
-   picture, start its draw now (see [Needed and optional visuals](#needed-and-optional-visuals)).
+   picture, start its draw now (see [Needed and optional visuals](#needed-and-optional-visuals));
+   if you draw it inline, patch `"status": "working"` here instead and `waiting` once it is drawn.
 3. Open a **persistent Monitor** (`persistent: true`) whose command is
    `node $SKILL/server.mjs serve --session <session> --open`, description `grill page: <topic>`.
    No Monitor tool in your harness (Codex, Gemini CLI, Cursor, Copilot, others)? Use
@@ -193,7 +194,8 @@ described there, then return to listening.
 1. Patch `{ "agent": { "status": "working" } }` (the page disables Send while you work and
    counts the working time from the `since` the server stamps).
 2. Work through each item of `actions` in order, collecting its changes for the step 6
-   patch (every item but `finish` names a question id `q`). Any text may carry images the
+   patch (`visualize`, `visual-feedback`, `summary-comment` and `finish` are about the whole grill; every
+   other item names a question id `q`). Any text may carry images the
    user pasted or picked, as `[image: attachments/<name>]`: open each one from
    `<session>/attachments/<name>` before acting on the text, and treat what it shows as
    part of the user's message. Copy the marker unchanged into `thread` or `answer.text` so
@@ -370,7 +372,7 @@ wait. In the patch that adds them (round 1 included) set the visual's `drawing` 
 and give each question that needs the picture `"figures": ["<label>"]` and
 `"needsVisual": <the version this draw will become>` (`1` for a first draw, else
 `version + 1`). The page marks those questions **Picture coming** and holds their answers, not
-their discussion, until that version lands. If the draw fails they open by themselves; say in
+their discussion, until that version lands. If the draw fails they can be answered anyway; say in
 the question what the picture would have shown. Questions without `needsVisual` never wait, so
 leave it out wherever the words are enough.
 
@@ -621,7 +623,7 @@ of any question whose `options` the patch gives; grills written before this rule
   "topic": "…", "intent": "why this grill exists, 1-2 sentences", "doc": "docs/x-design.md", "project": "/abs/path", "created": "ISO",
   "agent": { "status": "waiting|working", "since": "ISO", "handled": 3 },
   "note": "optional short sentence shown above the question list",
-  "summary": ["The page stays where it is when you tap an answer"],  // what Finish shows; once every question is settled
+  "summary": ["The page stays where it is when you tap an answer", "…", "…"],  // three to ten; what Finish shows once every question is settled
   "finished": { "doc": "docs/x-design.md", "visual": "docs/x-visual.html", "at": "ISO" },  // only after Finish
   "visual": {                                                   // only after a visualize action
     "kind": "prototype|diagram", "version": 3, "at": "ISO",

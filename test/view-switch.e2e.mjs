@@ -419,7 +419,7 @@ try {
     await ph.locator("body.uploading").waitFor();
     const icon = await phoneList.boundingBox(), hit = await phoneList.evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("button") === el; });
     await phoneList.tap();
-    check("phone: from a scrolled question, Questions is in reach and goes back to the list", icon.height >= 40 && icon.y >= 0 && hit
+    check("phone: from a scrolled question, Questions is in reach and goes back to the list", icon.height >= 44 && icon.y >= 0 && hit
       && await ph.locator("main").isHidden() && await phoneRow.isVisible() && await ph.getByRole("button", { name: "Close details" }).count() === 0
       && await phoneRow.locator(".mark.staged").isVisible());
     await ph.getByRole("button", { name: /Case Q1/ }).tap();

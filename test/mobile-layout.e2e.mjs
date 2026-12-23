@@ -138,7 +138,7 @@ try {
       check(`${at} the agent's note stays in reach above the question, two lines at most until tapped`, (await page.locator("#agent-note").boundingBox()).height < 64 && (await page.locator("#agent-note").textContent()).startsWith("The agent wrote a note"));
       await page.evaluate(() => scrollTo(0, 260)); await settle();
       const b = await toList.boundingBox();
-      check(`${at} Questions stays on screen while reading, finger-sized, and says where you are`, b.y >= 0 && b.y < 60 && b.height >= 40 && (await toList.innerText()).replace(/\s+/g, " ").trim() === "Questions · Q1 of 6", JSON.stringify([b, await toList.innerText()]));
+      check(`${at} Questions stays on screen while reading, finger-sized, and says where you are`, b.y >= 0 && b.y < 60 && b.height >= 44 && (await toList.innerText()).replace(/\s+/g, " ").trim() === "Questions · Q1 of 6", JSON.stringify([b, await toList.innerText()]));
       await toList.tap(); await settle();
       check(`${at} it opens the list alone, over the whole screen, marking where you were`, await page.locator("main").isHidden() && await page.locator("aside").isHidden() && await toList.isHidden() && await page.locator('.item[aria-current="true"]').getAttribute("data-q") === "q1" && (await boxes()).length === 0
         && (await page.locator("nav").boundingBox()).width === width);
@@ -271,9 +271,9 @@ try {
     // ---- full-screen zoom ----
     await open("q1"); await press(sw); await settle();
     await inFrame(() => { window.at = 1; window.zoom(1440, 900, 1); }); await page.locator("#zoom").waitFor(); await settle();
-    const z = () => page.evaluate(() => { const i = document.getElementById("zoom-img").getBoundingClientRect(), c = document.getElementById("zoom-close").getBoundingClientRect(); return { w: i.width, x: i.x, y: i.y, close: [c.x, c.y, c.width], page: visualViewport.scale, pos: document.getElementById("zoom-pos").textContent }; });
+    const z = () => page.evaluate(() => { const i = document.getElementById("zoom-img").getBoundingClientRect(), c = document.getElementById("zoom-close").getBoundingClientRect(); return { w: i.width, x: i.x, y: i.y, close: [c.x, c.y, c.width], page: [visualViewport.scale, scrollX, scrollY], pos: document.getElementById("zoom-pos").textContent }; });
     const z0 = await z(), cx = width / 2, cy = height / 2;
-    const calm = async (now) => JSON.stringify(now.close) === JSON.stringify(z0.close) && now.page === z0.page;
+    const calm = async (now) => JSON.stringify(now.close) === JSON.stringify(z0.close) && JSON.stringify(now.page) === JSON.stringify(z0.page);
     check(`${at} Previous, Next and Zoom buttons are on screen; Previous is off at the start`, await page.locator("#zoom-prev").isDisabled() && await page.locator("#zoom-next").isEnabled() && await page.locator("#zoom-reset").isVisible() && (await page.locator(".tools").boundingBox()).y + (await page.locator(".tools").boundingBox()).height <= height);
     await shot("zoom-fitted");
     if (phone) {
@@ -313,7 +313,7 @@ try {
       const z2 = await z(); check(`${at} a trackpad pinch zooms the image, not the page`, z2.w > z0.w * 1.3 && await calm(z2)); await page.locator("#zoom-reset").click();
     }
     await press(page.locator("#zoom-next")); await settle();
-    check(`${at} Next steps and keeps focus on it`, (await z()).pos === "2 / 3" && await page.evaluate(() => document.activeElement.id) === (phone ? await page.evaluate(() => document.activeElement.id) : "zoom-next"));
+    check(`${at} Next steps and keeps focus on it`, (await z()).pos === "2 / 3" && await page.evaluate(() => document.activeElement.id) === "zoom-next");
     await press(page.locator("#zoom-next")); await settle();
     check(`${at} Next is off at the end`, (await z()).pos === "3 / 3" && await page.locator("#zoom-next").isDisabled());
     await press(page.locator("#zoom-reset")); check(`${at} Zoom in works from the button alone`, (await z()).w > z0.w * 1.9);
