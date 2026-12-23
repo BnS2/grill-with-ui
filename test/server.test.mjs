@@ -1009,6 +1009,19 @@ test("patch: axes keep their names, keys and order while ratings remain", () => 
   assert.ok(!("axes" in stateOf(custom)));
 });
 
+test("patch: summary is a short list of plain bullets, replaced whole; null removes it", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  assert.ok(!("summary" in stateOf(session)), "new writes no summary: the page shows its fallback");
+  applied(session, { summary: ["The page stays put.", "Finish shows this first."] });
+  applied(session, { summary: ["Only this one now."] });
+  assert.deepEqual(stateOf(session).summary, ["Only this one now."]);
+  const shape = /summary must be a non-empty array of non-blank strings/;
+  for (const summary of [[], "one line", [""], ["ok", "  "], ["ok", 5], [{ text: "ok" }], { 0: "ok" }]) rejected(session, { summary }, shape);
+  assert.deepEqual(stateOf(session).summary, ["Only this one now."]);
+  applied(session, { summary: null });
+  assert.ok(!("summary" in stateOf(session)));
+});
+
 test("patch: a stdin that cannot be read exits non-zero with one stderr line and leaves state.json untouched", () => {
   const session = seeded({ questions: [qn("q1", 1)] });
   const before = rawState(session);

@@ -110,7 +110,7 @@
   body.list-only main, body.list-only aside { display: none; }
 
   /* Visualize view: the list and card columns give way to the visual; the right panel becomes its feedback. */
-  #visual { grid-row: 3; grid-column: 1 / 3; display: none; grid-template-rows: auto 1fr; min-height: 0; background: var(--panel); }
+  #visual { grid-row: 3; grid-column: 1 / 3; display: none; grid-template-rows: auto 1fr; grid-template-columns: minmax(0, 1fr); min-height: 0; background: var(--panel); }
   body.visualize #visual { display: grid; } body.visualize nav, body.visualize main { display: none; }
   #visual-strip { display: flex; align-items: center; gap: 14px; padding: 10px 28px; border-bottom: 1px solid var(--rule); font-size: 13px; color: var(--ink-2); background: var(--bg); }
   #visual-strip .kind { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
@@ -218,7 +218,7 @@
   .att-row .err { color: var(--ink-2); }
   .figs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 18px; font-size: 13px; color: var(--ink-3); }
   .figs button { font-size: 13px; padding: 6px 12px; min-height: 36px; }
-  body.uploading #send, body.uploading #stage-text, body.uploading #stage-thread, body.uploading #stage-feedback { opacity: .5; pointer-events: none; }
+  body.uploading #send, body.uploading #stage-text, body.uploading #stage-thread, body.uploading #stage-feedback, body.uploading #finish-yes { opacity: .5; pointer-events: none; }
   .msg a.att, .staged-line a.att { display: inline-block; margin: 4px 0; }
   .msg a.att img, .staged-line a.att img { max-width: min(100%, 320px); max-height: 220px; border-radius: 8px; border: 1px solid var(--rule); display: block; }
   button { font-family: var(--sans); font-weight: 500; font-size: 14px; padding: 9px 14px; border-radius: 8px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink); cursor: pointer; white-space: nowrap; }
@@ -255,14 +255,32 @@
   footer .staged-list { font-size: 13px; color: var(--ink-2); flex: 1; } footer .staged-list b { color: var(--stage); } footer .staged-list .sent { color: var(--stage); display: inline-flex; align-items: center; gap: 6px; }
   #finish.ready { background: var(--ok); border-color: var(--ok); color: var(--on-fill); font-weight: 600; animation: ready 1.2s ease-in-out infinite; }
   #finish.ready:hover { background: var(--ok-deep); border-color: var(--ok-deep); }
-  /* The inline confirm keeps the green so the eye stays on it, but stops blinking:
+  /* The confirm keeps the green so the eye stays on it, but stops blinking:
      blinking means "you can act", solid green means "confirm here". */
   #finish-yes.ready { background: var(--ok); border-color: var(--ok); color: var(--on-fill); font-weight: 600; }
   #finish-yes.ready:hover { background: var(--ok-deep); border-color: var(--ok-deep); }
   @keyframes ready { 0%, 100% { background-color: var(--ok); border-color: var(--ok); } 50% { background-color: var(--ok-pulse); border-color: var(--ok-pulse); } }
+  #send-why:empty { display: none; }
   footer .hint { font-size: 12px; color: var(--ink-3); } footer .warn { font-size: 12px; color: var(--accent); }
-  footer .confirm { font-size: 13px; color: var(--ink-2); display: flex; gap: 8px; align-items: center; }
+  /* Finish sits in the header, away from Send. */
+  #finish { font-size: 13px; padding: 6px 12px; } #finish[hidden] { display: none; }
   #finish:disabled { background: var(--panel); border-color: var(--rule); color: var(--ink-3); animation: none; } #finish .spin { margin-right: 4px; }
+  /* Finish opens this over the page. Only the middle scrolls: the heading and the buttons stay put. */
+  #summary { width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 64px); margin: auto; padding: 0; border: 1px solid var(--rule); border-radius: 14px; background: var(--panel); color: var(--ink); overflow: hidden; }
+  #summary[open] { display: flex; flex-direction: column; } #summary::backdrop { background: rgb(0 0 0 / .5); }
+  html:has(#summary[open]) { overflow: hidden; }
+  #summary .bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; }
+  #summary .top { border-bottom: 1px solid var(--rule); } #summary .foot { border-top: 1px solid var(--rule); }
+  #summary h2 { margin: 0; font-family: var(--serif); font-weight: 500; font-size: 22px; line-height: 1.25; }
+  #summary-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; overflow-wrap: anywhere; }
+  #summary-body:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  #summary-list ul { margin: 0 0 20px; padding-left: 24px; } #summary-list li { margin-bottom: 10px; } #summary-list p { margin: 0 0 16px; color: var(--ink-2); }
+  #summary-note { margin: 0 0 16px; padding: 10px 12px; border-radius: 8px; background: var(--stage-soft); color: var(--check-ink); font-size: 13px; } #summary-note[hidden] { display: none; }
+  #summary label { display: block; font-weight: 600; margin-bottom: 6px; } #summary textarea { font-size: 16px; min-height: 96px; }
+  #summary-err { flex-basis: 100%; font-size: 13px; color: var(--careful); } #summary-err:empty { display: none; }
+  #summary button { min-height: 44px; }
+  @media (max-width: 760px) { #summary { width: calc(100vw - 16px); max-width: none; height: calc(100dvh - 56px); max-height: none; margin: 48px 8px 8px; } }
+  @media (max-width: 760px) and (max-height: 480px) { #summary { height: calc(100dvh - 16px); margin: 8px; } }
 
   /* Narrow screens. The desktop layout is three fixed columns (260px / flexible
      / 33vw) in a 100vh grid. At 390px the middle column is crushed and the option
@@ -289,6 +307,7 @@
     header:not(.open) { flex-wrap: nowrap; padding: 8px 12px; gap: 8px; }
     header:not(.open) h1 { flex: 1 1 auto; min-width: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     header:not(.open) #visualize { order: 1; }
+    header:not(.open) #finish { order: 1; }
     header:not(.open) .status { order: 1; } header:not(.open) #agent-status { display: none; }
     header:not(.open) #levels-toggle, header:not(.open) #terms-toggle, header:not(.open) #subagent-opt,
     header:not(.open) #theme-toggle, header:not(.open) #intent, header:not(.open) .path { display: none; }
@@ -396,7 +415,7 @@
   #zoom.fill .pane { align-items: flex-start; } #zoom.fill #zoom-img { height: auto; cursor: zoom-out; }
   /* action timeline: only when a clip carries actions (what was clicked, dragged, typed, and when) */
   #zoom-body { flex: 1; min-height: 0; display: flex; }
-  #zoom-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  #zoom-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
   #zoom .pane { position: relative; }
   #zoom-mark { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
   #zoom-mark text { font: 600 13px var(--sans); fill: #fff; stroke: #000; stroke-width: 4px; paint-order: stroke; }
@@ -465,6 +484,7 @@
     <svg class="i-dark" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.5A6 6 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
     <kbd aria-hidden="true">M</kbd>
   </button>
+  <button id="finish" type="button" aria-haspopup="dialog" hidden>Finish grill</button>
   <div id="progress"></div>
 </header>
 <nav id="nav"><div class="empty">Connecting…</div></nav>
@@ -477,9 +497,18 @@
   <span class="warn" id="send-why"></span>
   <span class="hint keys"><kbd>⌘</kbd><kbd>↩</kbd> send</span>
   <button id="view-switch" type="button" aria-keyshortcuts="v" hidden>Visual</button>
-  <span id="finish-area"></span>
   <button class="primary" id="send" type="button" disabled>Send to Agent</button>
 </footer>
+<dialog id="summary" aria-labelledby="summary-title">
+  <div class="bar top"><h2 id="summary-title">Grill summary</h2></div>
+  <div id="summary-body" tabindex="0" autofocus role="group" aria-labelledby="summary-title">
+    <div id="summary-list"></div>
+    <p id="summary-note" hidden></p>
+    <label for="summary-in">Your comment</label>
+    <textarea id="summary-in" placeholder="What is wrong, missing or unclear?"></textarea>
+  </div>
+  <div class="bar foot"><span id="summary-err" role="alert"></span><button id="finish-no" type="button">Back</button><button id="finish-yes" class="ready" type="button">Confirm and write the doc</button></div>
+</dialog>
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
@@ -560,11 +589,11 @@ function insertRef(ta, ref) {
   ta.dispatchEvent(new Event("input", { bubbles: true })); refreshAttRow(ta);
 }
 async function attachFiles(ta, files) {
-  const feedback = ta.id === "feedback-in";
-  const draftId = feedback ? "__visual" : selected;
+  const fixed = { "feedback-in": "__visual", "summary-in": "__summary" }[ta.id];
+  const draftId = fixed || selected;
   const key = ta.id === "free" ? "free" : "thread";
   // A redraw can replace the box, and a close or switch can leave only the saved draft.
-  const liveBox = () => (feedback || selected === draftId) ? $(ta.id) : null;
+  const liveBox = () => (fixed || selected === draftId) ? $(ta.id) : null;
   const imgs = [...files].filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name || ""));
   for (const f of imgs) {
     const say = (cls, text) => { const live = liveBox(); if (live) { const n = attRow(live).querySelector(".note"); n.className = cls; n.textContent = text; } };
@@ -617,7 +646,7 @@ document.addEventListener("drop", (e) => {
 
 let S = null, raw = null, storeKey = null;
 let selected; // undefined picks a default when available; null means the user closed the detail.
-let lastOk = Date.now(), gone = false, confirmFinish = false, intentOpen = false;
+let lastOk = Date.now(), gone = false, intentOpen = false;
 // GET /listener: has an agent shown a sign of life lately? null until known, and an unknown
 // listener counts as listening, so the page never warns on a guess.
 let listener = null;
@@ -891,15 +920,26 @@ async function send() { if (uploading) return;
   carryTyped();
   const actions = buildActions();
   const j = await post(actions);
-  if (j) { local.pending.push({ seq: j.seq, at: new Date().toISOString(), actions }); local.staged = {}; local.vfeedback = []; confirmFinish = false; commit(); }
+  if (j) { local.pending.push({ seq: j.seq, at: new Date().toISOString(), actions }); local.staged = {}; local.vfeedback = []; commit(); }
 }
-// Finish is not staged: confirming ships everything staged plus the finish action in one event, right away.
-async function finishNow() {
-  if (sendState(false).disabled || isFinishing()) return;
+// The Finish summary's main button. It is not staged: it ships everything staged plus one last action
+// in one event, right away. With no comment that action is finish; with one it is summary-comment,
+// which sends the plan back for more questions and never finishes.
+const summaryComment = () => typed(local.drafts.__summary, "thread");
+async function answerSummary() {
+  if (uploading || sendState(false).disabled || isFinishing()) return;
+  const text = summaryComment();
   carryTyped();
-  const actions = buildActions().concat([visual() ? { type: "finish", subagent: useSubagent() } : { type: "finish" }]);
+  const actions = buildActions().concat([text ? { type: "summary-comment", text } : visual() ? { type: "finish", subagent: useSubagent() } : { type: "finish" }]);
   const j = await post(actions);
-  if (j) { local.pending.push({ seq: j.seq, at: new Date().toISOString(), actions }); local.staged = {}; local.vfeedback = []; confirmFinish = false; commit(); }
+  if (!j) { $("summary-err").textContent = $("send-why").textContent; return; }
+  local.pending.push({ seq: j.seq, at: new Date().toISOString(), actions }); local.staged = {}; local.vfeedback = [];
+  delete local.drafts.__summary; $("summary").close(); commit();
+}
+function openSummary() {
+  if ($("summary").open) return;
+  const ta = $("summary-in"); ta.value = (local.drafts.__summary || {}).thread || ""; if (ta._att) refreshAttRow(ta);
+  $("summary-err").textContent = ""; $("summary").showModal(); $("summary-body").scrollTop = 0; renderFinish();
 }
 // Visualize is not staged either: the first click (and Regenerate) is a generate request, like Explore deeper.
 async function visualize() {
@@ -917,20 +957,37 @@ async function explore(id) {
 }
 
 // ---- rendering ----
-function render() { const y = scrollY;
+// On a phone the panes share one page scroll, so a pane that grows above what you are reading (the
+// list, a new note, a staged line) would push it away. What you look at keeps its place on screen:
+// the pane you just tapped, the box you are typing in, or else the pane in the middle of the screen.
+let tapped = null;
+document.addEventListener("click", (e) => { tapped = e.target.closest?.("main, aside, #visual")?.id || null; setTimeout(() => { tapped = null; }); }, true);
+const onScreen = (el) => !!el && el.getClientRects().length > 0;
+function placeOf() {
+  if (!narrow() || !scrollY) return null;
+  const act = document.activeElement, box = act?.tagName === "TEXTAREA" && act.closest("main, aside") ? act.id : null;
+  const id = tapped || box || ["aside", "visual", "main"].find((p) => onScreen($(p)) && $(p).getBoundingClientRect().top < innerHeight / 2);
+  return id && onScreen($(id)) ? { id, top: $(id).getBoundingClientRect().top, selected } : null;
+}
+function keepPlace(was) {
+  if (!was || was.selected !== selected || !onScreen($(was.id))) return;
+  const moved = $(was.id).getBoundingClientRect().top - was.top;
+  if (Math.abs(moved) >= 1) scrollBy({ top: moved, behavior: "instant" });
+}
+function render() { const y = scrollY, place = placeOf();
   withThreadScroll(() => withFocus(() => { const b = document.body.classList; const vis = activeView() === "visualize";
     b.toggle("visualize", vis); b.toggle("split", isSplit()); b.toggle("has-visual", hasVisual()); b.toggle("list-only", !vis && selected === null);
     renderBanner(); renderHeader(); renderNav(); renderMain(); renderVisual(); renderAside(); renderFooter(); }));
   const changed = activeView() !== shownView;
   if (changed && shownView && narrow()) viewScroll[shownView] = y;
-  if (changed) shownView = activeView();
+  if (changed) shownView = activeView(); else if (!jump) keepPlace(place);
   if (changed || jump) { settling = true; requestAnimationFrame(settleView); } }
-function tick() { renderStatus(); renderSend(); }
+function tick() { renderStatus(); renderSend(); renderFinish(); }
 function withFocus(fn) {
   const act = document.activeElement; const keep = act && act.tagName === "TEXTAREA" ? { id: act.id, s: act.selectionStart, e: act.selectionEnd } : null;
   const row = act?.closest("#nav .item");
   fn();
-  if (keep) { const el = $(keep.id); if (el) { el.focus(); try { el.setSelectionRange(keep.s, keep.e); } catch {} } }
+  if (keep) { const el = $(keep.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.s, keep.e); } catch {} } }
   else if (row) questionRow(row.dataset.q)?.focus({ preventScroll: true });
   else if (act?.id === "close-question") $("close-question")?.focus({ preventScroll: true });
 }
@@ -1044,8 +1101,9 @@ function renderStatus() {
   else if (unheard()) { dot.className = "dot unheard"; txt.textContent = "No agent is listening · sends will queue until it resumes"; }
   else { dot.className = "dot"; txt.textContent = `Agent waiting for you${a.since ? " · since " + timeOf(a.since) : ""}${a.handled ? " · handled #" + a.handled : ""}`; }
 }
+let navShown = null;
 function renderNav() {
-  const nav = $("nav"); nav.innerHTML = "";
+  const nav = $("nav"), was = nav.scrollTop; nav.innerHTML = "";
   if (!S) return;
   if (S.note) { const n = document.createElement("div"); n.className = "note"; n.textContent = S.note; nav.appendChild(n); }
   const all = rounds();
@@ -1073,16 +1131,17 @@ function renderNav() {
       nav.appendChild(el);
     }
   }
-  const sel = nav.querySelector(".item.selected");
-  if (!sel) return;
-  sel.scrollIntoView({ block: "nearest" });
-  if (narrow() && nav.scrollHeight > nav.clientHeight) {
-    const row = sel.getBoundingClientRect(), listTop = nav.getBoundingClientRect().top;
-    const below = listTop + nav.clientHeight - row.bottom;
-    // Round down the limit so the gap cannot clip the top of a tall row.
-    const extra = Math.min(12 - below, Math.floor(row.top - listTop));
-    if (extra > 0) nav.scrollTop += extra;
-  }
+  // The rebuilt list keeps its scroll. Only a change of question or view brings the row into view, and
+  // only by scrolling the list: scrollIntoView would scroll the page too.
+  nav.scrollTop = was;
+  const sel = nav.querySelector(".item.selected"), key = activeView() + ":" + selected;
+  if (key === navShown || !sel || !nav.clientHeight) return;
+  navShown = key;
+  const row = sel.getBoundingClientRect(), listTop = nav.getBoundingClientRect().top;
+  const above = row.top - listTop, gap = narrow() ? 12 : 0;
+  if (above < 0) nav.scrollTop += above;
+  // Round down the limit so the gap cannot clip the top of a tall row.
+  else nav.scrollTop += Math.max(0, Math.min(row.bottom + gap - listTop - nav.clientHeight, Math.floor(above)));
 }
 function renderMain() {
   const main = $("main"); const q = byId(selected);
@@ -1224,19 +1283,30 @@ function renderFooter() {
   const note = loose.length ? ` <span class="warn" id="unstaged-note">${loose.length > 1 ? "Typed answers on " + loose.join(", ") + " are" : "Typed answer on " + loose[0] + " is"} not staged and will not be sent; press Stage text to include ${loose.length > 1 ? "them" : "it"}.</span>` : "";
   list.classList.toggle("idle", !locked() && !n && !sent && !note);
   list.innerHTML = locked() ? "This grill is finished." : (n ? `<b>${n} staged</b> · ${parts.join(" · ")}${sent ? " · " + sent : ""}` : sent || "Nothing staged. Pick an option or write in the discussion.") + note;
-  const fa = $("finish-area");
-  if (locked()) fa.innerHTML = "";
-  else if (isFinishing()) fa.innerHTML = `<button id="finish" type="button" disabled><span class="spin"></span>Finishing…</button>`;
-  else if (confirmFinish) fa.innerHTML = `<span class="confirm">Finish this grill? Everything staged goes with it; the agent writes the design doc and stops. <button id="finish-yes" class="ready" type="button">Finish grill</button><button id="finish-no" type="button">Cancel</button></span>`;
-  else {
-    const a = (S && S.agent) || {}; const gate = sendState(false);
-    const ready = allSettled() && a.status !== "working" && !lp && !gone;
-    fa.innerHTML = `<button id="finish" type="button" class="${ready ? "ready" : ""}"${gate.disabled ? " disabled" : ""}${ready ? ` title="Every question is settled. Finish writes the design doc."` : gate.disabled && gate.why ? ` title="${esc(gate.why)}"` : ""}>Finish grill</button>`;
-  }
-  const f = $("finish"); if (f && !f.disabled) f.onclick = () => { confirmFinish = true; render(); };
-  const fy = $("finish-yes"); if (fy) fy.onclick = finishNow;
-  const fn = $("finish-no"); if (fn) fn.onclick = () => { confirmFinish = false; render(); };
+  renderFinish();
   renderSend();
+}
+// Rewritten only when it changed, so the open summary keeps its scroll and focus through updates.
+const setHtml = (el, html) => { if (el._html !== html) { el._html = html; el.innerHTML = html; } };
+function renderFinish() {
+  const f = $("finish"), dlg = $("summary"), busy = isFinishing(), gate = sendState(false);
+  const ready = !busy && allSettled() && ((S && S.agent) || {}).status !== "working" && !lastPending() && !gone;
+  f.hidden = !S || locked(); f.disabled = busy || gate.disabled; f.classList.toggle("ready", ready);
+  setHtml(f, busy ? `<span class="spin"></span>Finishing…` : "Finish grill");
+  f.title = ready ? "Every question is settled. Finish shows the summary first." : gate.disabled ? gate.why : "Shows the summary first; nothing is written yet.";
+  if (!dlg.open) return;
+  if (locked() || busy) return dlg.close();
+  const list = Array.isArray(S.summary) ? S.summary.filter((x) => typeof x === "string" && x.trim()) : [];
+  const answered = qs().filter((q) => q.status === "answered").length;
+  setHtml($("summary-list"), list.length ? `<ul>${list.map((x) => `<li>${md(x)}</li>`).join("")}</ul>`
+    : `<p>The agent has not written a summary yet. You can ask for it below, or confirm to have the doc written from the ${answered} answer${answered === 1 ? "" : "s"} recorded so far.</p>`);
+  const open = qs().filter(isOpen).map((q) => esc(q.id).toUpperCase()), n = stagedCount(), loose = typedAnswers().map((id) => esc(id).toUpperCase());
+  const notes = [open.length && `Still open: ${open.join(", ")}.`, n && `${n} staged item${n === 1 ? " is" : "s are"} sent with this and may not be in the summary yet.`,
+    loose.length && `Typed but not staged, so not sent: the answer on ${loose.join(", ")}.`].filter(Boolean).join(" ");
+  $("summary-note").hidden = !notes; setHtml($("summary-note"), notes);
+  const yes = $("finish-yes"), comment = !!summaryComment();
+  yes.textContent = comment ? "Send comments, ask me more" : "Confirm and write the doc";
+  yes.className = comment ? "primary" : "ready"; yes.disabled = gate.disabled; yes.title = gate.disabled ? gate.why : "";
 }
 function renderSend() {
   const { disabled, why } = sendState(); const n = stagedCount(); const b = $("send");
@@ -1245,6 +1315,10 @@ function renderSend() {
 }
 
 $("send").onclick = send;
+$("finish").onclick = openSummary;
+$("finish-yes").onclick = answerSummary;
+$("finish-no").onclick = () => $("summary").close(); // Escape closes it natively
+$("summary-in").oninput = (e) => { (local.drafts.__summary ||= {}).thread = e.target.value; save(); renderFinish(); };
 $("intent").onclick = () => { if ($("intent").classList.contains("show")) { intentOpen = !intentOpen; render(); } };
 $("use-subagent").onchange = (e) => { local.subagent = e.target.checked; commit(); };
 $("visualize").onclick = () => { if (hasVisual()) toggleView(); else visualize(); };
@@ -1294,7 +1368,7 @@ const KEYS = {
   l: () => shown("#levels-toggle") && $("levels-toggle").onclick(),
   m: () => shown("#theme-toggle") && $("theme-toggle").onclick(),
 };
-const shortcut = (k) => Object.hasOwn(KEYS, k) && $("zoom").hidden && (KEYS[k](), true);
+const shortcut = (k) => Object.hasOwn(KEYS, k) && $("zoom").hidden && !$("summary").open && (KEYS[k](), true);
 document.addEventListener("keydown", (e) => {
   const k = (e.key || "").toLowerCase(); // autofill sends a keydown with no key
   if (!Object.hasOwn(KEYS, k) || !plainKey(e) || e.defaultPrevented || (e.target.closest && e.target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])"))) return;
@@ -1302,6 +1376,8 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("keydown", (e) => {
   if (!((e.metaKey || e.ctrlKey) && e.key === "Enter")) return;
+  // Over the summary it sends a typed comment; it never confirms Finish by itself.
+  if ($("summary").open) { e.preventDefault(); if (summaryComment()) answerSummary(); return; }
   // First press in a compose box stages the draft so a second press can send it.
   if (!locked()) {
     const act = document.activeElement;

@@ -152,9 +152,15 @@ The checkbox hides when the grill is finished. Finish reconciles and copies the 
 visual next to the design doc as
 `docs/<topic>-visual.html`.
 
-**Finish grill** sends at once (after an inline confirm), including the same pending items
-as Send; the agent writes the design doc to the path shown in the header (default
-`docs/<topic>-design.md` in your project) and stops.
+**Finish grill** sits in the header, away from Send, and writes nothing by itself. It opens
+**Grill summary**: a short list, written by the agent once every question is settled, of what
+will change, plus one comment box for the whole plan. **Confirm and write the doc** sends at once,
+including the same pending items as Send; the agent writes the design doc to the path shown in
+the header (default `docs/<topic>-design.md` in your project) and stops. With a comment in the box
+the button reads **Send comments, ask me more** instead: the comment goes back (with the pending
+items), the agent asks more questions, and the next Finish shows the updated summary. **Back** or
+esc closes it and keeps the comment. The summary also names questions still open and items not in
+it yet; when the agent has written none, it says so.
 
 To pick up an unfinished grill, in the same project:
 
@@ -335,6 +341,7 @@ PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/manual
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/subagent-toggle.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/listener.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/view-switch.e2e.mjs
+PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/mobile-layout.e2e.mjs
 ```
 
 The page check needs Playwright with Chromium; point `PLAYWRIGHT_PKG` at an existing install
@@ -345,6 +352,9 @@ The view-switch check covers the header and phone footer switch, the V key, Side
 setting apart from the view (S), the one-letter shortcuts S, F, D, T, L and M with their
 keycaps, keys forwarded from the visual as `grill-key`, a visual's way back to a question, S, D,
 T and M acting only when their control is on screen, and each view keeping its scroll position.
+The mobile-layout check runs at 390x844, 360x780 and 1280 wide and covers the page keeping its
+place, the visual and tall images fitting the screen, and the Finish summary. It is Chromium's
+phone emulation, not iPhone Safari.
 The manual-visual check covers explicit regeneration and sandbox isolation both in the
 iframe and in a separate tab. The focused toggle check covers both drawing modes, the
 choice at Send time, and per-grill persistence. The listener check starts a `serve --detach`

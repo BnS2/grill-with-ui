@@ -24,3 +24,4 @@ jobs:
       - run: node test/manual-visual.e2e.mjs
       - run: node test/listener.e2e.mjs
       - run: node test/view-switch.e2e.mjs
+      - run: node test/mobile-layout.e2e.mjs

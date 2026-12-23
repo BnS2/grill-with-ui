@@ -814,6 +814,9 @@ function validateState(s) {
     });
     axisKeys = s.axes.map((a) => a.key);
   }
+  // What Finish shows before anything is written: a few plain bullets, never blank ones.
+  check(s, "summary", (v) => Array.isArray(v) && v.length > 0 && v.every((x) => str(x) && x.trim() !== ""),
+    "summary must be a non-empty array of non-blank strings, one per bullet; leave it out (patch null) when there is none");
   need(Array.isArray(s.questions), "questions must be an array");
   const ids = new Set();
   s.questions.forEach((q, i) => {

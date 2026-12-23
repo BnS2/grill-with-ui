@@ -220,6 +220,12 @@ described there, then return to listening.
      set the question's `status: "reopened"`, append the quoted note to its `thread`, set
      its `rec` to what the note implies, and set `updated: true`. The answer changes only
      when the user answers the reopened question. The visual follows the note either way.
+   - `summary-comment` → the user read the Finish summary and sent it back with a comment on
+     the whole plan. **This is not a finish**: write no doc. Work out what the comment leaves
+     undecided and ask it as the next round (step 4), quoting the comment in each question's
+     `body`; reopen an answered question it contradicts, as for `visual-feedback`. If it only
+     corrects wording, ask one question that confirms your reading. Set `summary: null` until
+     the new questions are settled, then write the updated list.
    - `finish` → see Finish below, after the other actions. For what the page includes when
      the user confirms, see [README: Use](README.md#use).
 3. If an answer changes the recommendation of a still-open question, give that question its
@@ -227,8 +233,9 @@ described there, then return to listening.
    answers it.
 4. Add the next round: the frontier (see Interview method), up to three when independent,
    each a new question entry with `deps` listing the question ids it depends on. New
-   questions get the next round number. If the tree is fully walked, add no questions and
-   set `note` to a short sentence saying every branch is settled and Finish is the next step.
+   questions get the next round number. If the tree is fully walked, add no questions,
+   set `note` to a short sentence saying every branch is settled and Finish is the next step,
+   and write `summary` (see [Finish summary](#finish-summary)) in the same patch.
 5. **Ordinary turns do not redraw the visual.** When an answer, reopen, or changed
    recommendation affects what an existing visual shows, set `"visual": { "stale": true }`.
    Leave `visual.html`, `version`, `at`, and `note` unchanged; the page marks it out of date
@@ -444,6 +451,23 @@ continue as in "Handling a send" from step 3. Its step 6 patch leaves `agent.han
 there was no send. Otherwise ask which question it answers, in one line. The doc path may
 also be changed this way ("write the doc to …" → patch `"doc"`).
 
+## Finish summary
+
+**Finish grill** on the page does not finish: it opens **Grill summary**, the list in
+`summary`, and only the user's confirmation there sends `finish`. The page cannot write that
+list, so you do:
+
+- Write it in the patch that settles the last open question, and rewrite it whole in any later
+  patch that changes a decision. Set `"summary": null` when questions open again, so the user
+  never confirms an old plan.
+- `"summary": ["…", "…"]`: three to ten short bullets in plain words, each one thing that will
+  be different once this is built ("The page stays where it is when you tap an answer"). Merge
+  related answers; it is not a list of the questions, and it has no labels such as Q3, no
+  option letters and no ratings. Inline markdown only.
+- Without it the page says no summary was written yet and still lets the user confirm.
+
+A comment typed in the summary arrives as `summary-comment` (see Handling a send).
+
 ## Finish
 
 On a `finish` action, or when the user says finish in the terminal:
@@ -547,6 +571,7 @@ below. For the Your-call rule, see Interview method; when changing a rated quest
   "topic": "…", "intent": "why this grill exists, 1-2 sentences", "doc": "docs/x-design.md", "project": "/abs/path", "created": "ISO",
   "agent": { "status": "waiting|working", "since": "ISO", "handled": 3 },
   "note": "optional short sentence shown above the question list",
+  "summary": ["The page stays where it is when you tap an answer"],  // what Finish shows; once every question is settled
   "finished": { "doc": "docs/x-design.md", "visual": "docs/x-visual.html", "at": "ISO" },  // only after Finish
   "visual": {                                                   // only after a visualize action
     "kind": "prototype|diagram", "version": 3, "at": "ISO",
@@ -582,5 +607,6 @@ Send lines (`events.jsonl`, also printed by `serve`):
   { "q": "q8",  "type": "thread", "text": "…" },
   { "q": "q17", "type": "defer" }, { "q": "q3", "type": "reopen" }, { "q": "q9", "type": "explore" },
   { "type": "visualize", "subagent": true }, { "type": "visual-feedback", "text": "…", "subagent": true },
+  { "type": "summary-comment", "text": "…" },   // a comment on the Finish summary: ask more, do not finish
   { "type": "finish", "subagent": true } ] }   // subagent: the page's Use subagent checkbox; absent means true
 ```
