@@ -1,5 +1,7 @@
 // The phone layout decisions, each checked at 390x844, 360x780 and 1280 wide against a real server:
-// the page keeps its place, the visual fits the screen, and Finish opens a summary first.
+// the page keeps its place, the visual fits the screen, the two views stay in step, comments on a
+// picture land on its question, full-screen zoom moves only the image, ratings say why, the list
+// icon, "Picture coming", and Finish opens a summary first.
 // Chromium phone emulation only; this is not real iPhone Safari.
 // PLAYWRIGHT_PKG=/path/to/@playwright/test/index.mjs node test/mobile-layout.e2e.mjs
 // Optional GRILL_EVIDENCE_DIR saves screenshots.
@@ -107,6 +109,156 @@ try {
     await shot("zoom-tall");
     await press(page.locator("#zoom-close"));
     await press(page.locator(phone ? "#view-switch" : "#visualize")); await settle();
+
+    // ---- the question list ----
+    const row = (id) => page.locator(`.item[data-q="${id}"]`);
+    await page.evaluate(() => scrollTo(0, 0));
+    await press(row("q1"));
+    check(`${at} clicking the open question does nothing`, await page.locator("main .card").isVisible() && await row("q1").getAttribute("aria-expanded") === "true");
+    await press(page.locator("#list-only"));
+    check(`${at} the list icon shows the list only`, await page.locator("main").isHidden() && await page.locator("aside").isHidden() && await row("q6").isVisible());
+    await shot("list-only");
+    await press(page.locator("#list-only"));
+    check(`${at} the list icon brings the same question back, and the close button is still there`, (await page.locator(".card h2").textContent()) === "Question Q1" && await page.locator("#close-question").isVisible());
+
+    // ---- ratings say why ----
+    const risk = page.locator('.opt[data-opt="A"] .chip', { hasText: "Risk" }), tip = page.locator("#tip");
+    await risk.scrollIntoViewIfNeeded(); await settle();
+    if (phone) await risk.tap(); else await risk.hover();
+    const tipBox = await tip.boundingBox();
+    check(`${at} ${phone ? "tapping" : "hovering"} a mixed chip shows its reason, inside the screen`, (await tip.textContent()) === "Risk: mixed. Undoing it later needs a migration." && tipBox.x >= 0 && tipBox.x + tipBox.width <= width && tipBox.y >= 0, JSON.stringify(tipBox));
+    await shot("rating-reason");
+    check(`${at} it does not pick the option`, await page.locator('.opt.staged[data-opt="A"]').count() === 0 && await page.locator('.opt.staged[data-opt="B"]').count() === 1);
+    if (phone) await risk.tap(); else await page.mouse.move(2, 2);
+    check(`${at} and it goes away again`, await tip.isHidden());
+    check(`${at} a good chip needs no reason`, await page.locator('.opt[data-opt="A"] .chip.g[data-why]').count() === 0);
+
+    // ---- the two views stay in step ----
+    const sw = page.locator(phone ? "#view-switch" : "#visualize"), frameY = () => inFrame(() => scrollY);
+    const near = async (want) => { for (let i = 0; i < 20; i++) { if (Math.abs((await frameY()) - want) <= 2) return true; await page.waitForTimeout(50); } return false; };
+    const back = () => inFrame(() => window.got.filter((m) => m.type === "grill-staged").at(-1).figures.find((f) => f.label === "B3 · Shared").id);
+    const open = async (id) => { await page.evaluate(() => scrollTo(0, 0)); await press(row(id)); };
+    await open("q2"); await press(sw);
+    check(`${at} the switch opens the current question's picture`, await near(900), String(await frameY()));
+    check(`${at} the comment box says which question and picture it is for`, (await page.locator("aside h3").textContent()) === "Commenting for Q2" && (await page.locator("aside .sub").textContent()).startsWith("B2 · Card"));
+    await inFrame(() => scrollTo(0, 0)); await press(sw); await settle();
+    check(`${at} switching back returns to that question`, (await page.locator(".item.selected").getAttribute("data-q")) === "q2" && await page.locator(".card h2").isVisible());
+    await open("q3"); await press(sw);
+    check(`${at} a shared picture goes back to the question you came from, not the first`, await near(1800) && (await back()) === "q3", await back());
+    await press(sw); await open("q1"); await page.locator('[data-fig="B3 · Shared"]').scrollIntoViewIfNeeded(); await press(page.locator('[data-fig="B3 · Shared"]'));
+    check(`${at} Look at opens that picture, and the way back is now this question`, await near(1800) && (await back()) === "q1");
+    patch({ visual: { version: 2 } });
+    await state(() => document.getElementById("visual-frame").getAttribute("src").includes("v=2"));
+    check(`${at} a redrawn visual comes back on the same picture`, await near(1800));
+    if (phone) { // the comment box is a screenful below the picture
+      await page.locator("#to-comment").tap(); await settle();
+      const b = await page.locator("#thread-in").boundingBox(), ask = await page.locator("#stage-answer").boundingBox(), foot = await page.locator("footer").boundingBox();
+      check(`${at} Comment goes straight to the box, with both buttons above the footer`, b.y >= 0 && ask.y + ask.height <= foot.y && await page.evaluate(() => document.activeElement.id) === "thread-in", JSON.stringify(b));
+    } else {
+      const rows = await page.locator("#thread-in").evaluate((t) => t.clientHeight / parseFloat(getComputedStyle(t).lineHeight));
+      check(`${at} the comment box holds more than three lines`, rows > 4, String(rows));
+    }
+
+    // ---- comments on a picture ----
+    await page.locator("#thread-in").fill("Is this list too long?"); await shot("comment-for");
+    await press(page.locator("#stage-thread"));
+    check(`${at} Just ask stages it on the question, naming the picture`, (await page.locator("aside .msg.staged").last().textContent()).includes("On B3 · Shared") && (await page.locator("#thread-in").inputValue()) === "");
+    await page.locator("#thread-in").fill("Keep the list, make it shorter");
+    await press(page.locator("#stage-answer"));
+    check(`${at} Use as my answer stages the same words as the answer`, (await page.locator("aside").textContent()).includes("staged as your answer"));
+    // a board's own comment box, inside the picture
+    await inFrame(() => parent.postMessage({ type: "grill-feedback", text: "B3 · Shared: Typed under the board" }, "*"));
+    await press(sw); await settle();
+    check(`${at} back on the question, the answer and the comment are there with nothing retyped`, (await page.locator(".staged-line").textContent()).includes("Keep the list, make it shorter") && (await page.locator("aside .msgs").textContent()).includes("Is this list too long?"));
+    await open("q3");
+    const shared = await page.locator("aside .msgs").innerText();
+    check(`${at} the other question on that picture shows each comment and where it was typed`, /typed on Q1\n/.test(shared) && shared.includes("typed on Q1, as its answer") && shared.includes("typed on the picture") && shared.includes("Typed under the board"), shared);
+    await page.locator("aside .msgs").scrollIntoViewIfNeeded(); await shot("shared-comments");
+    await press(page.locator("aside [data-use]"));
+    check(`${at} a comment typed under the board can be used as the answer`, (await page.locator(".staged-line").textContent()).includes("Typed under the board") && !(await page.locator(".staged-line").textContent()).includes("B3 · Shared:"));
+    await open("q2");
+    check(`${at} a question that does not use the picture shows none of it`, await page.locator("aside .msg").count() === 0);
+    await press(page.locator("#send"));
+    await state(() => document.getElementById("staged-list").textContent.includes("Sent #"));
+    const sentNotes = acts();
+    check(`${at} the send names the question and the picture`, sentNotes.some((a) => a.q === "q1" && a.type === "thread" && a.text === "Is this list too long?" && a.figure === "B3 · Shared")
+      && sentNotes.some((a) => a.q === "q1" && a.type === "answer" && a.kind === "text" && a.figure === "B3 · Shared") && sentNotes.some((a) => a.q === "q3" && a.type === "answer" && a.text === "Typed under the board"), JSON.stringify(sentNotes));
+    patch({ agent: { status: "waiting", handled: events().length }, questions: [
+      { id: "q1", status: "answered", answer: { kind: "text", text: "Keep the list, make it shorter", figure: "B3 · Shared" }, thread: [{ who: "user", text: "Is this list too long?", figure: "B3 · Shared" }, { who: "agent", text: "Six rows fit.", figure: "B3 · Shared" }] }] });
+    await open("q3"); await state(() => document.querySelector("aside .msgs").textContent.includes("Six rows fit."));
+    check(`${at} once recorded, the shared comment and its reply still show on both`, (await page.locator("aside .msgs").innerText()).includes("typed on Q1"));
+
+    // ---- Picture coming ----
+    patch({ visual: { drawing: { seq: 1 } }, questions: [{ id: "q5", needsVisual: 3 }] });
+    await row("q5").locator(".coming").waitFor();
+    await open("q5"); await press(page.locator('.opt[data-opt="A"]'));
+    check(`${at} a question that needs its picture waits, marked Picture coming`, (await page.locator(".coming-line").textContent()).includes("Picture coming") && await page.locator(".opt.staged").count() === 0 && await page.locator("#free").count() === 0 && await page.locator(".item .coming").count() === 1);
+    await page.evaluate(() => scrollTo(0, 0)); await shot("picture-coming");
+    await open("q6"); await press(page.locator('.opt[data-opt="B"]'));
+    check(`${at} the other questions are open meanwhile`, await page.locator(".opt.staged").count() === 1);
+    await press(page.locator("#clear-staged"));
+    patch({ visual: { version: 3, drawing: null } }); await state(() => !document.querySelector(".item .coming"));
+    await open("q5"); await press(page.locator('.opt[data-opt="A"]'));
+    check(`${at} once the picture lands it can be answered`, await page.locator(".opt.staged").count() === 1);
+    patch({ questions: [{ id: "q4", needsVisual: 9 }] }); await page.waitForTimeout(1200);
+    check(`${at} with no draw running nothing is locked`, await page.locator(".item .coming").count() === 0);
+
+    // ---- full-screen zoom ----
+    await open("q1"); await press(sw); await settle();
+    await inFrame(() => { window.at = 1; window.zoom(1440, 900, 1); }); await page.locator("#zoom").waitFor(); await settle();
+    const z = () => page.evaluate(() => { const i = document.getElementById("zoom-img").getBoundingClientRect(), c = document.getElementById("zoom-close").getBoundingClientRect(); return { w: i.width, x: i.x, y: i.y, close: [c.x, c.y, c.width], page: visualViewport.scale, pos: document.getElementById("zoom-pos").textContent }; });
+    const z0 = await z(), cx = width / 2, cy = height / 2;
+    const calm = async (now) => JSON.stringify(now.close) === JSON.stringify(z0.close) && now.page === z0.page;
+    check(`${at} Previous, Next and Zoom buttons are on screen; Previous is off at the start`, await page.locator("#zoom-prev").isDisabled() && await page.locator("#zoom-next").isEnabled() && await page.locator("#zoom-reset").isVisible() && (await page.locator(".tools").boundingBox()).y + (await page.locator(".tools").boundingBox()).height <= height);
+    await shot("zoom-fitted");
+    if (phone) {
+      const cdp = await ctx.newCDPSession(page);
+      const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+      const drag = async (from, to) => { await touch("touchStart", from); for (let i = 1; i <= 6; i++) await touch("touchMove", from.map(([x, y], k) => [x + (to[k][0] - x) * i / 6, y + (to[k][1] - y) * i / 6])); await touch("touchEnd", []); await page.waitForTimeout(80); };
+      await drag([[cx - 40, cy], [cx + 40, cy]], [[cx - 120, cy], [cx + 120, cy]]);
+      const z1 = await z();
+      check(`${at} a pinch zooms the image only; Close and the page stay put`, Math.abs(z1.w / z0.w - 3) < 0.3 && await calm(z1), JSON.stringify([z0, z1]));
+      await shot("zoom-pinched");
+      await drag([[cx, cy]], [[cx + 60, cy]]);
+      const z2 = await z();
+      check(`${at} a drag moves the zoomed image and does not change picture`, Math.abs(z2.x - z1.x - 60) < 8 && z2.pos === "1 / 3" && await calm(z2), JSON.stringify([z1, z2]));
+      await page.locator("#zoom-reset").tap();
+      check(`${at} Reset zoom fits it again`, (await z()).w === z0.w && (await page.locator("#zoom-reset").textContent()) === "Zoom in");
+      const tap = async (x, y) => { await touch("touchStart", [[x, y]]); await touch("touchEnd", []); };
+      await tap(cx, cy); await page.waitForTimeout(500);
+      check(`${at} a single tap changes nothing`, (await z()).w === z0.w);
+      await tap(cx, cy); await tap(cx, cy); await page.waitForTimeout(100);
+      const z3 = await z(); check(`${at} a double-tap zooms in`, z3.w > z0.w * 1.9 && await calm(z3));
+      await tap(cx, cy); await tap(cx, cy); await page.waitForTimeout(100);
+      check(`${at} and a second one fits it again`, (await z()).w === z0.w);
+      await drag([[cx + 80, cy]], [[cx - 80, cy]]); await settle();
+      check(`${at} a swipe shows the next picture`, (await z()).pos === "2 / 3");
+      await drag([[cx - 80, cy]], [[cx + 80, cy]]); await settle();
+      check(`${at} and back`, (await z()).pos === "1 / 3");
+      await drag([[8, cy]], [[190, cy]]); await drag([[cx, cy - 90]], [[cx + 20, cy + 90]]); await settle();
+      check(`${at} a swipe from the screen's edge, or up and down, changes nothing`, (await z()).pos === "1 / 3");
+    } else {
+      await page.mouse.dblclick(cx, cy); const z1 = await z();
+      check(`${at} a double-click zooms the image only`, z1.w > z0.w * 1.9 && await calm(z1));
+      await page.mouse.down(); await page.mouse.move(cx + 60, cy + 10, { steps: 4 }); await page.mouse.up();
+      check(`${at} a drag moves it`, Math.abs((await z()).x - z1.x - 60) < 8);
+      await page.locator("#zoom-reset").click();
+      check(`${at} Reset zoom fits it again`, (await z()).w === z0.w);
+      await page.keyboard.down("Control"); await page.mouse.move(cx, cy); await page.mouse.wheel(0, -60); await page.keyboard.up("Control"); await settle();
+      const z2 = await z(); check(`${at} a trackpad pinch zooms the image, not the page`, z2.w > z0.w * 1.3 && await calm(z2)); await page.locator("#zoom-reset").click();
+    }
+    await press(page.locator("#zoom-next")); await settle();
+    check(`${at} Next steps and keeps focus on it`, (await z()).pos === "2 / 3" && await page.evaluate(() => document.activeElement.id) === (phone ? await page.evaluate(() => document.activeElement.id) : "zoom-next"));
+    await press(page.locator("#zoom-next")); await settle();
+    check(`${at} Next is off at the end`, (await z()).pos === "3 / 3" && await page.locator("#zoom-next").isDisabled());
+    await press(page.locator("#zoom-reset")); check(`${at} Zoom in works from the button alone`, (await z()).w > z0.w * 1.9);
+    await press(page.locator("#zoom-prev")); await settle();
+    check(`${at} the next picture opens fitted`, (await z()).w === z0.w && (await z()).pos === "2 / 3");
+    await press(page.locator("#zoom-close")); await press(sw); await settle();
+    // back to where the Finish checks start: one staged answer on q1
+    await open("q5"); await press(page.locator("#clear-staged")); await open("q1");
+    patch({ questions: [{ id: "q1", status: "open", answer: null }] }); await state(() => !document.querySelector(".item[data-q=q1] .mark.answered"));
+    await press(page.locator('.opt[data-opt="B"]'));
 
     // ---- Finish ----
     const fin = await page.evaluate(() => { const f = document.getElementById("finish").getBoundingClientRect(), s = document.getElementById("send").getBoundingClientRect(); return { inHeader: !!document.getElementById("finish").closest("header"), gap: s.top - f.bottom, right: f.right, h: f.height, w: innerWidth }; });

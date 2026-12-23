@@ -115,9 +115,9 @@ try {
   check("wide: Look at side by side scrolls the visual and keeps the card", Math.abs((await frameY(page)) - 1800) <= 2 && (await page.locator(".card h2").textContent()) === "Case Q3" && (await body(page)).split);
 
   // right panel switches between the visual's feedback and the discussion
-  check("wide: the right panel starts on the visual's feedback", (await page.locator("aside .head h3").textContent()) === "Visual feedback" && await page.locator(".aside-tabs [aria-pressed=true]").getAttribute("data-panel") === "visual");
+  check("wide: the right panel starts on the current question and its picture", (await page.locator("aside .head h3").textContent()) === "Commenting for Q3" && await page.locator(".aside-tabs [aria-pressed=true]").getAttribute("data-panel") === "question");
   await page.locator('.aside-tabs [data-panel="question"]').click();
-  check("wide: the panel's Discussion tab shows the question's thread", (await page.locator("aside .head h3").textContent()) === "Discussion" && await page.locator("#thread-in").count() === 1);
+  check("wide: the panel's Discussion tab shows the question's thread", (await page.locator("aside .head h3").textContent()) === "Commenting for Q3" && await page.locator("#thread-in").count() === 1);
   await page.locator('.aside-tabs [data-panel="visual"]').click();
 
   // V: ignored in a text box, with a modifier, and while an image is full screen; works from inside the visual
@@ -165,7 +165,7 @@ try {
   check("wide: back on the questions, the card is where it was left", Math.abs((await page.locator("main").evaluate((m) => m.scrollTop)) - 300) <= 1);
   await vz.click();
   await page.waitForTimeout(100);
-  check("wide: back on the visual, it is where it was left", Math.abs((await frameY(page)) - 1000) <= 2);
+  check("wide: back on the visual, it shows the current question's picture", Math.abs((await frameY(page)) - 900) <= 2);
   await page.frameLocator("#visual-frame").locator("#open-1").click();
   await page.waitForFunction(() => !document.body.classList.contains("visualize") && document.querySelector("main").scrollTop === 0);
   check("wide: with the visual alone, open-question goes to the questions on that card", (await page.locator(".item.selected").getAttribute("data-q")) === "q1" && (await page.locator("main").evaluate((m) => m.scrollTop)) === 0);
@@ -185,13 +185,14 @@ try {
   check("keys: the right panel tabs show F and D", await cap('.aside-tabs [data-panel="visual"]', "F") && await cap('.aside-tabs [data-panel="question"]', "D"));
   await shot(page, "wide-keycaps-side-by-side.png");
   await page.keyboard.press("d");
-  check("keys: D shows the discussion", (await page.locator("aside .head h3").textContent()) === "Discussion");
+  check("keys: D shows the discussion", (await page.locator("aside .head h3").textContent()) === "Commenting for Q1");
   await page.keyboard.press("f");
   check("keys: F shows the visual's feedback", (await page.locator("aside .head h3").textContent()) === "Visual feedback");
   await page.keyboard.press("s");
   check("keys: S in the visual view turns the card off and stays on the visual", JSON.stringify(await body(page)) === '{"visualize":true,"split":false}' && (await pressed()) === "false");
   await page.keyboard.press("d");
-  check("keys: D does nothing without side by side", (await page.locator("aside .head h3").textContent()) === "Visual feedback");
+  check("keys: D and F work with the visual alone too", (await page.locator("aside .head h3").textContent()) === "Commenting for Q1");
+  await page.keyboard.press("f");
   await page.keyboard.press("s");
   check("keys: S turns the card back on", JSON.stringify(await body(page)) === '{"visualize":true,"split":true}' && (await pressed()) === "true");
   const termsOpen = () => page.locator("#terms").evaluate((t) => t.classList.contains("show"));
@@ -231,7 +232,7 @@ try {
   const frameKey = async (k) => { await page.frameLocator("#visual-frame").locator("#open-2").focus(); await page.keyboard.press(k); await page.waitForTimeout(80); };
   const panelH = () => page.locator("aside .head h3").textContent();
   await frameKey("d");
-  check("frame keys: D shows the discussion", (await panelH()) === "Discussion");
+  check("frame keys: D shows the discussion", (await panelH()) === "Commenting for Q1");
   await frameKey("f");
   check("frame keys: F shows the visual's feedback", (await panelH()) === "Visual feedback");
   await frameKey("s");
@@ -259,7 +260,7 @@ try {
   // a clicked button keeps focus, and the keys still work (none of them presses it)
   await page.locator("#terms-toggle").click(); await page.locator("#terms-toggle").click();
   await page.keyboard.press("d");
-  check("focused button: D works with the Terms button focused", (await panelH()) === "Discussion" && !(await termsOpen()));
+  check("focused button: D works with the Terms button focused", (await panelH()) === "Commenting for Q1" && !(await termsOpen()));
   await page.locator('.aside-tabs [data-panel="question"]').click(); await page.keyboard.press("f");
   check("focused button: F works after clicking the Discussion tab", (await panelH()) === "Visual feedback");
   await page.locator("#split-toggle").click(); await page.locator("#split-toggle").click();
@@ -291,10 +292,13 @@ try {
   check("wide: Enter on another row switches details", await q2.getAttribute("aria-expanded") === "true"
     && await page.locator(".card h2").textContent() === "Case Q2");
   await page.keyboard.press("Space");
-  check("wide: activating the same row closes details and widens the list", await q2.getAttribute("aria-expanded") === "false"
-    && await page.locator("main").isHidden() && await navWidth() > listWidth);
+  check("wide: activating the open question's row does nothing", await q2.getAttribute("aria-expanded") === "true" && await page.locator("main").isVisible());
+  const listOnly = page.locator("#list-only");
+  await listOnly.focus(); await page.keyboard.press("Enter");
+  check("wide: the list icon hides the question and widens the list, keeping focus", await page.locator("main").isHidden() && await navWidth() > listWidth
+    && await listOnly.getAttribute("aria-pressed") === "true" && await listOnly.evaluate((el) => el === document.activeElement));
   await page.keyboard.press("Enter");
-  check("wide: the focused row can reopen its detail", await close.isVisible() && await navWidth() === listWidth);
+  check("wide: the same icon brings the question back", await close.isVisible() && await navWidth() === listWidth && await page.locator(".card h2").textContent() === "Case Q2");
 
   await vz.click();
   const visualWidth = async () => (await page.locator("#visual").boundingBox()).width;
@@ -353,7 +357,7 @@ try {
   await sw.click();
   await ph.waitForFunction(() => document.body.classList.contains("visualize"));
   await ph.waitForTimeout(150);
-  check("phone: back on the visual, it is where it was left", Math.abs((await frameY(ph)) - 1200) <= 2);
+  check("phone: back on the visual, it shows the current question's picture", Math.abs(await frameY(ph)) <= 2);
   await ph.frameLocator("#visual-frame").locator("#open-2").click();
   await ph.waitForFunction(() => !document.body.classList.contains("visualize"));
   await ph.waitForTimeout(150);
@@ -391,7 +395,9 @@ try {
   const navHeight = async () => (await ph.locator("nav").boundingBox()).height;
   const detailHeight = await navHeight();
   await phoneRow.tap();
-  check("phone: tapping the selected case expands the list and keeps its staged mark", await ph.locator("main").isHidden()
+  check("phone: tapping the open case does nothing", await ph.locator("main").isVisible() && await navHeight() === detailHeight);
+  await ph.locator("#list-only").tap();
+  check("phone: the list icon expands the list and keeps its staged mark", await ph.locator("main").isHidden()
     && await ph.locator("aside").isHidden() && await navHeight() > detailHeight
     && await phoneRow.locator(".mark.staged").isVisible());
   state.note = "The agent updated the session.";

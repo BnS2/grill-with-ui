@@ -909,8 +909,8 @@ test("patch: every field the page renders must have the shape the render reads, 
 // ---- importance levels and option ratings (docs/importance-and-ratings-design.md) ----
 const rated = (ux, correct, risk, cost) => ({ ux, correct, risk, cost });
 const ratedOpts = () => [
-  { k: "A", text: "Alpha", ratings: rated("good", "good", "mixed", "good") },
-  { k: "B", text: "Beta", ratings: rated("mixed", "poor", "good", "na") },
+  { k: "A", text: "Alpha", ratings: rated("good", "good", "mixed", "good"), reasons: { risk: "Leaving it later is a migration." } },
+  { k: "B", text: "Beta", ratings: rated("mixed", "poor", "good", "na"), reasons: { ux: "One more click each time.", correct: "Misses the offline case." } },
 ];
 
 test("patch: old sessions without axes, levels or ratings pass untouched; new questions get no level by default", () => {
@@ -971,7 +971,7 @@ test("patch: axes replace the default set; ratings must use the grill's axis key
   const fresh = seeded({ questions: [] });
   applied(fresh, { axes: [{ key: "reach", name: "Reach" }, { key: "spend", name: "Ad spend" }], questions: [
     { id: "q1", round: 1, title: "Channel", rec: { option: "A", why: "w" }, level: "careful", levelReason: "high stakes, close call",
-      options: [{ k: "A", text: "Email", ratings: { reach: "mixed", spend: "good" } }, { k: "B", text: "Ads", ratings: { reach: "good", spend: "poor" } }] },
+      options: [{ k: "A", text: "Email", ratings: { reach: "mixed", spend: "good" }, reasons: { reach: "Only existing customers." } }, { k: "B", text: "Ads", ratings: { reach: "good", spend: "poor" }, reasons: { spend: "Paid per click." } }] },
   ] });
   assert.deepEqual(stateOf(fresh).axes, [{ key: "reach", name: "Reach" }, { key: "spend", name: "Ad spend" }]);
   rejected(fresh, { questions: [{ id: "q1", options: [{ k: "A", text: "Email", ratings: { ux: "good" } }] }] }, /ux.*not an axis.*reach, spend/);
@@ -1007,6 +1007,38 @@ test("patch: axes keep their names, keys and order while ratings remain", () => 
   applied(custom, { axes: axes.map(({ key, name }) => ({ name, key })) });
   applied(custom, { axes: null, questions: [{ id: "q1", options: [{ k: "A", text: "Alpha" }] }] });
   assert.ok(!("axes" in stateOf(custom)));
+});
+
+test("patch: a mixed or poor rating needs a one-line reason; good and na do not; a running grill keeps working", () => {
+  const session = seeded({ questions: [qn("q1", 1)] });
+  const opt = (ratings, reasons) => ({ questions: [{ id: "q1", options: [{ k: "A", text: "Alpha", ratings, ...(reasons && { reasons }) }] }] });
+  applied(session, opt({ ux: "good", cost: "na" }));
+  applied(session, opt({ ux: "good", risk: "poor" }, { risk: "Could lose drafts." }));
+  assert.deepEqual(stateOf(session).questions[0].options[0].reasons, { risk: "Could lose drafts." });
+  rejected(session, opt({ risk: "poor" }), /q1\.options\[0\]\.reasons\.risk is required with a poor rating/);
+  rejected(session, opt({ ux: "mixed" }, { risk: "wrong axis" }), /q1\.options\[0\]\.reasons\.ux is required with a mixed rating/);
+  rejected(session, opt({ ux: "mixed" }, { ux: "  " }), /reasons\.ux is required/);
+  rejected(session, opt({ ux: "mixed" }, { ux: "two\nlines" }), /reasons\.ux is required.*one line/);
+  rejected(session, opt({ ux: "good" }, { speed: "x" }), /reasons\.speed.*axes/);
+  rejected(session, opt({ ux: "good" }, "why"), /reasons must be an object/);
+  // a new question is held to it too
+  rejected(session, { questions: [{ id: "q2", round: 1, title: "New", rec: { option: "A", why: "w" }, options: [{ k: "A", text: "a", ratings: { ux: "mixed" } }] }] }, /q2\.options\[0\]\.reasons\.ux/);
+  // ratings written before the rule (no reasons in the file) do not block later patches that leave them alone
+  const file = join(session, "state.json"), old = stateOf(session);
+  old.questions[0].options = [{ k: "A", text: "Alpha", ratings: { ux: "mixed" } }];
+  writeFileSync(file, JSON.stringify(old));
+  applied(session, { questions: [{ id: "q1", status: "answered", answer: { kind: "accept", option: "A" } }] });
+  assert.equal(stateOf(session).questions[0].status, "answered");
+});
+
+test("patch: a comment made on a picture keeps its figure; needsVisual is a visual version", () => {
+  const session = seeded({ questions: [qn("q1", 1, { figures: ["B1"], needsVisual: 1 })] });
+  applied(session, { questions: [{ id: "q1", needsVisual: 2, answer: { kind: "text", text: "Move it up", figure: "B1" }, thread: [{ who: "user", text: "Why here?", figure: "B1" }] }] });
+  const q = stateOf(session).questions[0];
+  assert.equal(q.needsVisual, 2); assert.equal(q.answer.figure, "B1"); assert.equal(q.thread.at(-1).figure, "B1");
+  for (const needsVisual of [0, -1, 1.5, "1", true]) rejected(session, { questions: [{ id: "q1", needsVisual }] }, /q1\.needsVisual must be a whole number from 1/);
+  rejected(session, { questions: [{ id: "q1", thread: [{ who: "user", text: "x", figure: 3 }] }] }, /figure/);
+  rejected(session, { questions: [{ id: "q1", answer: { kind: "text", text: "x", figure: {} } }] }, /q1\.answer\.figure must be a string/);
 });
 
 test("patch: summary is a short list of plain bullets, replaced whole; null removes it", () => {

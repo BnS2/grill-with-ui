@@ -57,6 +57,38 @@ controls; the clicks, toggles, and states the design has; plausible fake data fo
 - **A new UI** with nothing to match: the fidelity of a good wireframe. Neutral palette,
   clear hierarchy, no decoration the design did not decide.
 
+**Never look like something waiting for an answer.** The user reads the visual next to real
+questions, and must not try to answer the picture:
+
+- No mock questionnaire, option cards, or "Send" about the grill itself. If the design under
+  discussion is a form or a survey, fill it with sample content clearly unrelated to this grill.
+- Sample content is plainly sample: other people's orders, recipes, trips. Never the grill's own
+  topic, questions, or options.
+- One screen at a time. Several screens get a small switcher, not one long stack.
+
+**Fit a phone.** The visual is often read at 360 px wide: no sideways page scroll at that width;
+a wide app page or diagram scrolls inside its own box or scales down.
+
+**Figures and `grill-show`.** The page opens the visual at the picture a question is about, so
+every drawn visual handles its message:
+
+- Give each figure named in the brief (or in a question's `figures`) an element with
+  `data-label="<that label, exactly>"`. Keep labels stable across redraws.
+- On `message` events whose `data.type` is `"grill-show"`, find the element whose `data-label`
+  equals `data.label`; switch to its screen first if it is hidden, scroll it to the top of the
+  view, and outline it for about a second. Ignore unknown labels and any other message type.
+
+```js
+addEventListener("message", (e) => {
+  if (e.source !== parent || e.data?.type !== "grill-show") return;
+  const el = [...document.querySelectorAll("[data-label]")].find((x) => x.dataset.label === e.data.label);
+  if (!el) return;
+  showScreenOf(el); // your own switcher; leave out when there is one screen
+  el.scrollIntoView({ block: "start" });
+  el.classList.add("shown"); setTimeout(() => el.classList.remove("shown"), 1200);
+});
+```
+
 **Diagram** (kind = diagram): inline SVG, or HTML boxes with an SVG arrow layer, with a
 legend; architecture, data flow, sequence, or state, whichever fits the topic. Label the
 edges. Past roughly fifteen nodes hand layout stops working; then you may embed Mermaid from

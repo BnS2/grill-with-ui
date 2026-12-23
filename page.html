@@ -89,7 +89,11 @@
   .sdot.skim { background: transparent; border: 1.5px solid currentColor; }
   .lvc-careful { color: var(--careful); } .lvc-yours { color: var(--taste); } .lvc-check { color: var(--stage); } .lvc-skim { color: var(--ink-3); }
 
-  nav { grid-row: 3; grid-column: 1; border-right: 1px solid var(--rule); overflow-y: auto; padding: 10px 0 24px; }
+  nav { grid-row: 3; grid-column: 1; border-right: 1px solid var(--rule); overflow-y: auto; padding: 0 0 24px; }
+  /* the icon hides the question to show the list alone, and brings it back */
+  .nav-top { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 4px 12px 4px 20px; background: var(--bg); border-bottom: 1px solid var(--rule); font-size: 12px; color: var(--ink-3); }
+  #list-only { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 32px; padding: 0; color: var(--ink-2); } #list-only svg { display: block; }
+  #list-only[aria-pressed="true"] { background: var(--hover); border-color: var(--ink-3); }
   nav .note { margin: 8px 16px 6px; padding: 12px 14px; line-height: 1.5; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; font-size: 13px; color: var(--ink-2); }
   nav .round { padding: 16px 20px 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); display: flex; justify-content: space-between; }
   nav .round.current { color: var(--accent); }
@@ -100,7 +104,7 @@
   .item .id { font-size: 12px; color: var(--ink-3); }
   .item .t { font-size: 14px; }
   /* Only Decide carefully and Your call rows carry a word; Skim and Check rows carry no mark. */
-  .item .sword { grid-column: 2; font-size: 11px; font-weight: 600; letter-spacing: .02em; margin-top: 1px; } .item .sword.done { opacity: .45; }
+  .item .sword { grid-column: 2; font-size: 11px; font-weight: 600; letter-spacing: .02em; margin-top: 1px; } .item .sword.done { opacity: .45; } .item .sword.coming { color: var(--stage); }
   .item .mark { font-size: 11px; color: var(--ink-3); display: inline-flex; align-items: center; gap: 4px; }
   .item .mark svg { width: 12px; height: 12px; }
   .mark.answered { color: var(--ok); } .mark.open, .mark.reopened { color: var(--accent); } .mark.staged { color: var(--stage); font-weight: 600; } .mark.pending { color: var(--stage); }
@@ -134,7 +138,8 @@
   .keys { display: inline-flex; gap: 4px; align-items: center; }
   #split-toggle[aria-pressed="true"] { background: var(--hover); border-color: var(--ink-3); }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .aside-tabs { display: flex; gap: 6px; margin-top: 10px; }
+  #to-comment { display: none; font-size: 13px; padding: 4px 10px; min-height: 36px; }
+  .aside-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .aside-tabs button { font-size: 12px; padding: 4px 10px; }
   .aside-tabs button[aria-pressed="true"] { background: var(--hover); border-color: var(--ink-3); }
   /* a question opened from the visual: the card is outlined for a moment, like a figure the visual is asked to show */
@@ -144,13 +149,13 @@
     body.visualize.split #visual { grid-column: 1; grid-row: 3 / 5; }
     body.visualize.split main { display: block; grid-column: 2; grid-row: 3; padding: 24px 28px 32px; border-left: 1px solid var(--rule); }
     body.visualize.split main .card h2 { font-size: 24px; }
-    body.visualize.split aside { grid-column: 2; grid-row: 4; max-height: 40vh; border-top: 1px solid var(--rule); }
+    body.visualize.split aside { grid-column: 2; grid-row: 4; max-height: 48vh; border-top: 1px solid var(--rule); }
     /* the panel's buttons name its thread, so the heading gives its row to the messages */
-    body.visualize.split aside .head { padding: 12px 22px 8px; } body.visualize.split aside .head h3 { display: none; }
+    body.visualize.split aside .head { padding: 12px 22px 8px; } body.visualize.split aside .head:not(.pic) h3 { display: none; }
     body.visualize.split aside .head .sub { margin-top: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     /* the add-image row and the add button share a row under a shorter box */
     body.visualize.split aside .compose { padding: 10px 22px 12px; gap: 6px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-    body.visualize.split aside .compose textarea { grid-column: 1 / -1; min-height: 44px; height: 48px; }
+    body.visualize.split aside .compose textarea { grid-column: 1 / -1; min-height: clamp(84px, 13vh, 140px); }
     body.visualize.split aside .compose .att-row { margin-top: 0; }
     body.visualize.split footer { grid-row: 5; }
   }
@@ -186,7 +191,12 @@
   .opt .tag { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin-bottom: 2px; }
   .opt.lean { border-color: var(--taste); } .opt.lean .k, .opt.lean .tag { color: var(--taste); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .chip { font-size: 11.5px; line-height: 1; padding: 4px 8px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; }
+  .chip { font-family: inherit; font-weight: 400; font-size: 11.5px; line-height: 1; padding: 4px 8px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; }
+  /* a mixed or poor chip says why: hover or focus with a mouse or keyboard, tap on a phone */
+  .chip[data-why] { position: relative; cursor: help; text-decoration: underline dotted; text-underline-offset: 2px; }
+  @media (hover: none) { .chip[data-why]::after { content: ""; position: absolute; inset: -8px -3px; } }
+  #tip { position: fixed; z-index: 20; max-width: min(300px, calc(100vw - 16px)); padding: 8px 10px; background: var(--panel); color: var(--ink); border: 1px solid var(--ink-3); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.16); font-size: 13px; line-height: 1.45; pointer-events: none; overflow-wrap: anywhere; }
+  #tip[hidden] { display: none; } #tip b { font-weight: 600; }
   .chip.g { background: var(--chip-g-bg); color: var(--chip-g-ink); border-color: var(--chip-g-line); }
   .chip.x { background: var(--chip-x-bg); color: var(--chip-x-ink); border-color: var(--chip-x-line); }
   .chip.p { background: var(--chip-p-bg); color: var(--chip-p-ink); border-color: var(--chip-p-line); }
@@ -198,6 +208,8 @@
   .opt.staged { border-color: var(--stage); box-shadow: 0 0 0 1px var(--stage); background: var(--stage-soft); }
   .opt.pending { border-color: var(--stage); border-style: dashed; } .opt.pending .k { color: var(--stage); } .opt .check.pending { visibility: visible; color: var(--stage); display: flex; align-items: center; justify-content: center; }
   .locked .opt { cursor: default; } .locked .opt:hover { border-color: var(--rule); }
+  .coming-line { display: flex; gap: 8px; align-items: baseline; margin: 16px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--stage-soft); color: var(--check-ink); font-size: 14px; }
+  .coming .opt { cursor: default; opacity: .55; } .coming .opt:hover { border-color: var(--rule); }
   .multi-hint { margin: 16px 0 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
   .multi-hint + .opts { margin-top: 8px; }
   .why { margin: 18px 0 0; font-size: 14px; color: var(--ink-2); white-space: pre-line; } .why b { color: var(--accent); font-weight: 600; }
@@ -238,6 +250,8 @@
   .msg.user .who { color: var(--stage); } .msg.agent .who { color: var(--accent); }
   .msg.staged { background: var(--stage-soft); margin: 8px -10px 0; padding: 10px 28px 10px 10px; border-radius: 6px; border-top: 0; }
   .msg.pending { opacity: .7; } .msg.pending .who { display: flex; align-items: center; gap: 6px; }
+  /* where a comment on a picture was typed */
+  .msg .from { font-size: 12px; color: var(--ink-3); margin-bottom: 4px; overflow-wrap: anywhere; } .msg .use { font-size: 13px; }
   .msg .text { font-size: 14px; white-space: pre-line; }
   .msg .rm { position: absolute; right: 8px; top: 8px; color: var(--ink-3); text-decoration: none; font-size: 14px; }
   .empty-thread { padding: 12px 0; font-size: 13px; color: var(--ink-3); border-top: 1px solid var(--rule); }
@@ -250,6 +264,8 @@
   .procon ul { margin: 0; padding-left: 16px; } .procon li { margin: 0 0 3px; }
   .procon .pro li::marker { color: var(--ok); } .procon .con li::marker { color: var(--accent); }
   aside .compose { padding: 14px 22px 20px; border-top: 1px solid var(--rule); display: grid; gap: 10px; } aside .compose button { justify-self: end; }
+  aside .compose .as { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+  @media (min-width: 761px) { aside .compose textarea { min-height: clamp(130px, 20vh, 240px); } }
 
   footer { grid-row: 4; grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 14px 28px; border-top: 1px solid var(--rule); background: var(--panel); }
   footer .staged-list { font-size: 13px; color: var(--ink-2); flex: 1; } footer .staged-list b { color: var(--stage); } footer .staged-list .sent { color: var(--stage); display: inline-flex; align-items: center; gap: 6px; }
@@ -317,7 +333,7 @@
     header .status { margin-left: 0; }
 
     /* the question list stays within reach without eating the screen */
-    nav { max-height: 24vh; border-right: 0; border-bottom: 1px solid var(--rule); }
+    nav { max-height: calc(24vh + 45px); border-right: 0; border-bottom: 1px solid var(--rule); }
     body.list-only nav { max-height: none; }
 
     /* panes join the page scroll instead of each scrolling on its own */
@@ -352,6 +368,8 @@
     #visual-strip { padding: 8px 16px; flex-wrap: wrap; gap: 4px 10px; }
     #visual-strip .ver { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #visual-stale { flex-basis: 100%; order: 3; }
+    /* the comment box sits below a screenful of picture, so a button goes straight to it */
+    #to-comment { display: inline-flex; align-items: center; } #list-only { width: 44px; height: 36px; }
 
     /* the fixed 420px width overflows a 390px screen */
     #terms, #levels { left: 12px; right: 12px; width: auto; max-height: 50vh; }
@@ -391,18 +409,20 @@
     #finish.ready { animation-duration: 2.4s !important; animation-iteration-count: infinite !important; }
   }
   /* Full-screen view of one image from the visual (see the message bridge in the script). */
-  #zoom { position: fixed; inset: 0; z-index: 50; background: #000; display: flex; flex-direction: column; }
+  #zoom { position: fixed; inset: 0; z-index: 50; background: #000; display: flex; flex-direction: column; touch-action: none; overscroll-behavior: contain; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
   #zoom[hidden] { display: none; }
   #zoom .bar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; color: #fff; font: 14px var(--sans); }
-  #zoom .bar b { flex: 1; font-weight: 600; }
+  #zoom .bar b { flex: 1 1 0; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* what the gestures do, as buttons, under the picture and within reach of a thumb */
+  #zoom .tools { justify-content: center; } #zoom .tools button { min-height: 44px; min-width: 96px; } #zoom .tools[hidden], #zoom .tools button[hidden] { display: none; }
+  #zoom .bar button:disabled { opacity: .4; }
   #zoom .bar button { background: #27272a; color: #fff; border-color: #52525b; }
   #zoom .bar kbd { background: #18181b; border-color: #52525b; color: #d4d4d8; }
   #zoom-hint { display: inline-flex; gap: 14px; align-items: center; }
-  #zoom .pane { flex: 1; min-height: 0; overflow: auto; display: flex; align-items: center; }
-  /* opens fitted to the screen (all of it visible); a tap zooms to the full width and scrolls. Only a
-     zoomed image scrolls: a fitted pane never does, so no scroll position can slide the picture out of view. */
-  #zoom-img { display: block; width: 100%; height: 100%; object-fit: contain; margin: auto; cursor: zoom-in; }
-  #zoom:not(.fill) .pane { padding: 16px; overflow: hidden; }
+  /* the picture opens fitted, all of it visible; zooming only moves the image inside this box (zoomSet), never the page or the bars */
+  #zoom .pane { flex: 1; min-height: 0; overflow: hidden; padding: 16px; display: flex; align-items: center; }
+  #zoom-img { display: block; width: 100%; height: 100%; object-fit: contain; cursor: zoom-in; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
+  #zoom.zoomed #zoom-img { cursor: grab; }
   #zoom-img[hidden], #zoom-video[hidden] { display: none; }
   /* a clip is placed in the pane's box, not laid out by its own size, so its width can never push it wider */
   #zoom-video { display: block; position: absolute; left: 16px; top: 16px; width: calc(100% - 32px); height: calc(100% - 32px); object-fit: contain; }
@@ -412,7 +432,6 @@
   #zoom .bar #zoom-speed button { padding: 4px 10px; min-height: 30px; font-size: 13px; }
   #zoom .bar #zoom-speed button[aria-pressed="true"] { background: #fff; color: #000; border-color: #fff; }
   #zoom .bar #zoom-pos { font-variant-numeric: tabular-nums; font-weight: 600; }
-  #zoom.fill .pane { align-items: flex-start; } #zoom.fill #zoom-img { height: auto; cursor: zoom-out; }
   /* action timeline: only when a clip carries actions (what was clicked, dragged, typed, and when) */
   #zoom-body { flex: 1; min-height: 0; display: flex; }
   #zoom-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
@@ -438,7 +457,7 @@
   #zoom-strip .head { position: absolute; top: 0; width: 2px; height: 28px; margin-left: -1px; background: #fff; pointer-events: none; }
   #zoom-track:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; }
   /* moments: a row per entry, oldest first, each a frame thumbnail (when given), the time and the label */
-  #zoom-acts { position: relative; width: 300px; flex: none; overflow-x: hidden; overflow-y: auto; padding: 8px; border-left: 1px solid #27272a; color: #e4e4e7; font: 13px/1.35 var(--sans); }
+  #zoom-acts { touch-action: pan-y; position: relative; width: 300px; flex: none; overflow-x: hidden; overflow-y: auto; padding: 8px; border-left: 1px solid #27272a; color: #e4e4e7; font: 13px/1.35 var(--sans); }
   #zoom-acts button { display: flex; gap: 10px; align-items: flex-start; width: 100%; min-width: 0; text-align: left; padding: 8px; min-height: 36px;
     background: none; color: inherit; border: 1px solid transparent; border-radius: 6px; font: inherit; cursor: pointer; }
   #zoom-acts button:hover { background: #18181b; }
@@ -454,7 +473,9 @@
   #zoom-acts button.change { color: #a1a1aa; } #zoom-acts button.change .th { opacity: .8; }
   #zoom-heat[hidden] { display: none; }
   #zoom .bar #zoom-heat[aria-pressed="true"] { background: #fff; color: #000; border-color: #fff; }
-  @media (max-width: 760px) { #zoom-body { flex-direction: column; } #zoom-acts { width: auto; max-height: 35vh; border-left: 0; border-top: 1px solid #27272a; } }
+  /* Close keeps its corner whatever else the bar holds: clip controls wrap to a row below it */
+  @media (max-width: 760px) { #zoom .bar { flex-wrap: wrap; gap: 8px 10px; } #zoom-hint { display: none; } #zoom-speed, #zoom-heat { order: 3; } #zoom-close { min-height: 44px; } #zoom .tools { flex-wrap: nowrap; } #zoom .tools button { flex: 1; min-width: 0; }
+    #zoom-body { flex-direction: column; } #zoom-acts { width: auto; max-height: 35vh; border-left: 0; border-top: 1px solid #27272a; } }
   @media (min-width: 761px) and (max-width: 1100px) { #zoom-acts { width: 260px; } }
 </style>
 </head>
@@ -489,7 +510,8 @@
 </header>
 <nav id="nav"><div class="empty">Connecting…</div></nav>
 <main id="main"></main>
-<div id="zoom" hidden role="dialog" aria-modal="true" aria-label="Full-screen view"><div class="bar"><b id="zoom-label"></b><span id="zoom-pos"></span><span id="zoom-hint"></span><span id="zoom-speed" role="group" aria-label="Playback speed" hidden><button type="button" data-rate="0.1">0.1×</button><button type="button" data-rate="0.25">0.25×</button><button type="button" data-rate="0.5">0.5×</button><button type="button" data-rate="1">1×</button></span><button type="button" id="zoom-heat" aria-pressed="false" hidden>Heatmap</button><button type="button" id="zoom-close" aria-keyshortcuts="Escape">Close<kbd aria-hidden="true">esc</kbd></button></div><div id="zoom-body"><div id="zoom-main"><div class="pane"><img id="zoom-img" alt=""><video id="zoom-video" controls playsinline hidden></video><svg id="zoom-mark" aria-hidden="true"></svg><div id="zoom-strip" hidden><button type="button" id="zoom-play" aria-label="Play" aria-keyshortcuts="Space"></button><span id="zoom-time">0:00.0 / 0:00.0</span><div id="zoom-track" role="slider" tabindex="0" aria-label="Clip position" aria-valuemin="0"><div class="track"></div><div class="head"></div></div></div></div></div><div id="zoom-acts" role="group" aria-label="Actions in this clip" hidden></div></div></div>
+<div id="zoom" hidden role="dialog" aria-modal="true" aria-label="Full-screen view"><div class="bar"><b id="zoom-label"></b><span id="zoom-pos"></span><span id="zoom-hint"></span><span id="zoom-speed" role="group" aria-label="Playback speed" hidden><button type="button" data-rate="0.1">0.1×</button><button type="button" data-rate="0.25">0.25×</button><button type="button" data-rate="0.5">0.5×</button><button type="button" data-rate="1">1×</button></span><button type="button" id="zoom-heat" aria-pressed="false" hidden>Heatmap</button><button type="button" id="zoom-close" aria-keyshortcuts="Escape">Close<kbd aria-hidden="true">esc</kbd></button></div><div id="zoom-body"><div id="zoom-main"><div class="pane"><img id="zoom-img" alt="" draggable="false"><video id="zoom-video" controls playsinline hidden></video><svg id="zoom-mark" aria-hidden="true"></svg><div id="zoom-strip" hidden><button type="button" id="zoom-play" aria-label="Play" aria-keyshortcuts="Space"></button><span id="zoom-time">0:00.0 / 0:00.0</span><div id="zoom-track" role="slider" tabindex="0" aria-label="Clip position" aria-valuemin="0"><div class="track"></div><div class="head"></div></div></div></div></div><div id="zoom-acts" role="group" aria-label="Actions in this clip" hidden></div></div><div class="bar tools"><button type="button" id="zoom-prev">Previous</button><button type="button" id="zoom-reset">Zoom in</button><button type="button" id="zoom-next">Next</button></div></div>
+<div id="tip" role="tooltip" hidden></div>
 <section id="visual"><div id="visual-strip"></div><div id="visual-wait" hidden><span class="spin"></span>Drawing the first version…</div><iframe id="visual-frame" title="Visual" sandbox="allow-scripts"></iframe></section>
 <aside id="aside"></aside>
 <footer>
@@ -651,9 +673,8 @@ let lastOk = Date.now(), gone = false, intentOpen = false;
 // listener counts as listening, so the page never warns on a guess.
 let listener = null;
 let local = fresh();
-// split: on a wide screen the visual view shows the current question beside the visual (the default);
-// panel: what the right panel shows then, the visual's feedback or the question's discussion.
-function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true, split: true, panel: "visual" }; }
+// split: on a wide screen the visual view shows the current question beside the visual (the default).
+function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true, split: true }; }
 function load() { local = fresh(); try { const v = localStorage.getItem(storeKey); if (v) local = Object.assign(fresh(), JSON.parse(v)); } catch {} }
 function save() { try { localStorage.setItem(storeKey, JSON.stringify(local)); } catch {} }
 
@@ -683,8 +704,10 @@ const RATING_CLASS = { good: "g", mixed: "x", poor: "p" };
 function chipRow(o) {
   const r = o && o.ratings && typeof o.ratings === "object" ? o.ratings : null;
   if (!r) return "";
+  const why = (a) => { const t = r[a.key] !== "good" && o.reasons ? o.reasons[a.key] : null; return typeof t === "string" ? t.trim() : ""; };
   const chips = axes().filter((a) => typeof r[a.key] === "string" && Object.hasOwn(RATING_CLASS, r[a.key]))
-    .map((a) => `<span class="chip ${RATING_CLASS[r[a.key]]}" title="${esc(a.name)}: ${esc(r[a.key])}">${esc(a.name)}</span>`).join("");
+    .map((a) => why(a) ? `<button type="button" class="chip ${RATING_CLASS[r[a.key]]}" data-axis="${attr(a.name)}: ${attr(r[a.key])}" data-why="${attr(why(a))}" aria-label="${attr(a.name)}: ${attr(r[a.key])}. ${attr(why(a))}">${esc(a.name)}</button>`
+      : `<span class="chip ${RATING_CLASS[r[a.key]]}" title="${esc(a.name)}: ${esc(r[a.key])}">${esc(a.name)}</span>`).join("");
   return chips ? `<div class="chips">${chips}</div>` : "";
 }
 const locked = () => !!(S && S.finished);
@@ -698,8 +721,27 @@ const wideMQ = matchMedia("(min-width: 1100px)");
 // The setting (local.split, on unless turned off) is kept apart from the view: it only shapes the visual view.
 const splitOn = () => local.split !== false;
 const isSplit = () => selected !== null && activeView() === "visualize" && splitOn() && wideMQ.matches;
-// The right panel shows the visual's feedback in the visual view, unless side by side was set to the discussion.
-const panelIsVisual = () => activeView() === "visualize" && !(isSplit() && local.panel === "question");
+// The one comment box follows the current question and its picture. In the visual view the panel is that
+// question's, when it has a picture, and otherwise the visual's own feedback; a tab picks the other one
+// until the question changes.
+let panelPick = null;
+const panelIsVisual = () => {
+  if (activeView() !== "visualize") return false;
+  const q = byId(selected);
+  if (!q) return true;
+  return (panelPick && panelPick.q === q.id ? panelPick.panel : pictureOf(q) ? "question" : "visual") === "visual";
+};
+// A question that names a visual version waits for it while a draw is running ("Picture coming"). If the
+// draw fails or gets stuck it simply opens, so no question is ever left locked.
+const pictureComing = (q) => isOpen(q) && Number(q.needsVisual) > (Number((visual() || {}).version) || 0) && !!drawing() && !drawStuck();
+// ---- pictures: which one a question is on, and comments made on one ----
+const figuresOf = (q) => (q && Array.isArray(q.figures) ? q.figures.filter((f) => typeof f === "string") : []);
+const figPick = {}, cameFrom = {}; // question id → the picture last opened from it; picture → the question it was opened from
+const pictureOf = (q) => { if (!hasVisual() || !q) return null; const f = figuresOf(q); return f.includes(figPick[q.id]) ? figPick[q.id] : f[0] || null; };
+// A comment is text, or {text, figure} when it was made on a picture. A board visual's own boxes stage
+// "<label>: text"; the longest label wins, so "A" never claims a note meant for "A: B".
+const noteText = (t) => (typeof t === "string" ? t : t.text), noteFigure = (t) => (typeof t === "string" ? null : t.figure || null);
+const splitLabel = (text) => { const f = qs().flatMap(figuresOf).filter((l) => text.startsWith(l + ": ")).sort((a, b) => b.length - a.length)[0]; return f ? { figure: f, text: text.slice(f.length + 2) } : { figure: null, text }; };
 // A multi question takes a set of options: rec.options and answer.options. A single one
 // takes rec.option and answer.option. keysOf reads either shape, so callers need not care.
 const isMulti = (q) => !!(q && q.multi);
@@ -720,7 +762,7 @@ async function poll() {
     if (gone) { gone = false; render(); }
     const was = unheard();
     listener = await fetch(withToken("/listener"), { cache: "no-store" }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
-    if (text !== raw) { raw = text; S = JSON.parse(text); onState(); } else if (unheard() !== was) render(); else tick();
+    if (text !== raw) { raw = text; S = JSON.parse(text); onState(); } else if (unheard() !== was || drawStuck() !== shownStuck) render(); else tick();
   } catch {
     if (!gone && Date.now() - lastOk > GONE_AFTER_MS) { gone = true; render(); } else tick();
   }
@@ -733,17 +775,25 @@ function onState() {
   const still = local.pending.filter((p) => p.seq > handled);
   if (still.length !== local.pending.length) {
     local.pending = still; save();
-    if (!still.length && selected !== null) { const cur = byId(selected); if (!cur || !isOpen(cur)) selected = (firstOpen() || {}).id || selected; }
+    // Your send was handled: move on to the next open question, unless you are typing, or looking at a
+    // picture with no card beside it (the comment box would change question under you).
+    const box = document.activeElement, typing = box?.tagName === "TEXTAREA" && box.closest("main, aside") && box.value.trim();
+    if (!still.length && selected !== null && !typing && !(activeView() === "visualize" && !isSplit())) {
+      const cur = byId(selected), next = !cur || !isOpen(cur) ? (firstOpen() || {}).id : null;
+      if (next && next !== selected) {
+        selected = next; followPicture();
+        if (narrow() && activeView() === "questions" && $("main").getBoundingClientRect().top < 0) jump = "question"; // a new card starts at its top
+      }
+    }
   }
   if (selected !== null && !byId(selected)) selected = firstOpen()?.id;
   render();
-  if (locked() !== sentLocked || JSON.stringify(figureLinks()) !== sentFigures) syncVisual();
 }
 
 // ---- staging ----
 const st = (id) => (local.staged[id] = local.staged[id] || {});
 const prune = (id) => { const s = local.staged[id]; if (s && !s.answer && !s.defer && !s.reopen && !(s.thread && s.thread.length)) delete local.staged[id]; };
-function stageAnswer(id, answer) { if (uploading) return; const s = st(id); s.answer = answer; delete s.defer; delete s.reopen; commit(); }
+function stageAnswer(id, answer) { if (uploading || pictureComing(byId(id))) return; const s = st(id); s.answer = answer; delete s.defer; delete s.reopen; commit(); }
 // Clicking an option of a multi question toggles it in the staged set. The set starts from
 // what is staged, else from the recorded answer, so changing an answer edits it instead of
 // starting over. An emptied set unstages the answer.
@@ -759,7 +809,11 @@ function stageKeys(q, keys) {
   const sorted = keys.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b));
   stageAnswer(q.id, { kind: sameKeys(sorted, recKeys(q)) ? "accept" : "option", options: sorted });
 }
-function stageThread(id, text) { if (uploading) return; const s = st(id); (s.thread = s.thread || []).push(text); if (local.drafts[id]) delete local.drafts[id].thread; commit(); }
+const clearDraft = (id) => { if (local.drafts[id]) { delete local.drafts[id].thread; delete local.drafts[id].figure; } };
+const pushNote = (id, text, figure) => { const s = st(id); (s.thread = s.thread || []).push(figure ? { text, figure } : text); };
+function stageThread(id, text, figure) { if (uploading) return; pushNote(id, text, figure); clearDraft(id); commit(); }
+// A comment on a picture, used as the question's answer: the same words, not typed again.
+function answerFromPicture(id, text, figure) { if (uploading || pictureComing(byId(id))) return; clearDraft(id); stageAnswer(id, { kind: "text", text, figure }); }
 function stageDefer(id) { const s = st(id); s.defer = true; delete s.answer; delete s.reopen; commit(); }
 function stageReopen(id) { const s = st(id); s.reopen = true; delete s.answer; delete s.defer; commit(); }
 function clearStaged(id) { const s = local.staged[id]; if (s) { delete s.answer; delete s.defer; delete s.reopen; prune(id); } commit(); }
@@ -798,8 +852,14 @@ function settleView() {
   const saved = viewScroll[activeView()];
   scrollTo(0, typeof saved === "number" ? saved : activeView() === "visualize" ? visualTop : 0);
 }
-// V (or the header or footer switch) flips between the questions and the visual.
-function toggleView() { if (!hasVisual()) return; local.view = activeView() === "visualize" ? "questions" : "visualize"; commit(); }
+// V (or the header or footer switch) flips between the questions and the visual. From a question it
+// opens that question's picture; back from it, the same question is still the current one.
+function toggleView() {
+  if (!hasVisual()) return;
+  const picture = activeView() === "visualize" ? null : pictureOf(byId(selected));
+  if (picture) return showFigure(picture);
+  local.view = activeView() === "visualize" ? "questions" : "visualize"; commit();
+}
 // A visual's "← Question" button: show that question's card (beside the visual when side by side),
 // scrolled to its top and outlined for a moment. Focus moves to its heading so the keyboard follows
 // (in the questions view the visual is hidden and would otherwise drop it); settleView does the scroll.
@@ -812,12 +872,13 @@ function openQuestion(id) {
   clearTimeout(flashTimer); flashTimer = setTimeout(() => main.classList.remove("flash"), 2000);
 }
 const questionRow = (id) => $("nav").querySelector(`.item[data-q="${CSS.escape(id)}"]`);
-function closeQuestion() {
-  const id = selected;
+let lastSelected = null;
+function closeQuestion(fromList) {
+  const id = lastSelected = selected;
   selected = null;
   $("main").classList.remove("flash");
   render();
-  (activeView() === "visualize" ? $("visual-frame") : questionRow(id))?.focus();
+  if (fromList !== true) (activeView() === "visualize" ? $("visual-frame") : questionRow(id))?.focus();
 }
 // The footer grows when a note is staged and the header when it unfolds; keep the visual's
 // height in step without moving the page.
@@ -830,16 +891,23 @@ new ResizeObserver(() => { if (narrow()) measureChrome(); }).observe(document.qu
 let showPending = null;
 const postShow = (label) => { const w = $("visual-frame").contentWindow; if (w) w.postMessage({ type: "grill-show", label }, "*"); };
 function showFigure(label) {
+  if (selected) { figPick[selected] = label; cameFrom[label] = selected; }
   local.view = "visualize"; jump = "visual"; commit();
+  showWhenReady(label);
+}
+function showWhenReady(label) {
   showPending = { label, until: Date.now() + 5000 };
   requestAnimationFrame(() => requestAnimationFrame(() => postShow(label)));
 }
+// The card beside the visual changed question: the visual follows.
+function followPicture() { const f = isSplit() && pictureOf(byId(selected)); if (f) showWhenReady(f); }
 // The visual mirrors the staged feedback notes (its own boards' comments with Undo); this page stays the only owner.
-// It also gets, per figure label, the first question that names it in figures, so it can offer a
-// way back to that question (grill-open-question).
+// It also gets, per figure label, the question to go back to (grill-open-question): the current one if
+// it names the figure, else the one the figure was last opened from, else the first that names it.
 let sentLocked = null, sentFigures = null;
 const figureLinks = () => { const out = [], seen = new Set();
-  for (const q of qs()) for (const f of Array.isArray(q.figures) ? q.figures : []) if (typeof f === "string" && !seen.has(f)) { seen.add(f); out.push({ label: f, id: q.id }); }
+  const names = (id, f) => figuresOf(byId(id)).includes(f);
+  for (const q of qs()) for (const f of figuresOf(q)) if (!seen.has(f)) { seen.add(f); out.push({ label: f, id: names(selected, f) ? selected : names(cameFrom[f], f) ? cameFrom[f] : q.id }); }
   return out; };
 function syncVisual() { const w = $("visual-frame").contentWindow; sentLocked = locked(); const figures = figureLinks(); sentFigures = JSON.stringify(figures);
   if (w) w.postMessage({ type: "grill-staged", notes: local.vfeedback.slice(), locked: sentLocked, figures }, "*"); }
@@ -869,12 +937,12 @@ function stagedCount() {
 // free-text answer is different: it would answer the question, so it is never carried;
 // typedAnswers names those so the footer can say they will not be sent.
 const typed = (d, k) => (d && typeof d[k] === "string" ? d[k].trim() : "");
-const typedNotes = () => Object.entries(local.drafts).filter(([id, d]) => typed(d, "thread") && (id === "__visual" ? hasVisual() : !!byId(id))).map(([id, d]) => ({ id, text: typed(d, "thread") }));
+const typedNotes = () => Object.entries(local.drafts).filter(([id, d]) => typed(d, "thread") && (id === "__visual" ? hasVisual() : !!byId(id))).map(([id, d]) => ({ id, text: typed(d, "thread"), figure: d.figure }));
 const typedAnswers = () => Object.entries(local.drafts).filter(([id, d]) => id !== "__visual" && typed(d, "free") && byId(id)).map(([id]) => id);
 function carryTyped() {
-  for (const { id, text } of typedNotes()) {
-    if (id === "__visual") local.vfeedback.push(text); else (st(id).thread = st(id).thread || []).push(text);
-    delete local.drafts[id].thread;
+  for (const { id, text, figure } of typedNotes()) {
+    if (id === "__visual") local.vfeedback.push(text); else pushNote(id, text, figure);
+    clearDraft(id);
   }
   commit();
 }
@@ -885,10 +953,10 @@ function buildActions() {
   for (const [q, s] of Object.entries(local.staged)) {
     if (s.reopen) out.push({ q, type: "reopen" });
     if (s.defer) out.push({ q, type: "defer" });
-    if (s.answer) { const a = { q, type: "answer", kind: s.answer.kind }; if (s.answer.option) a.option = s.answer.option; if (s.answer.options) a.options = s.answer.options; if (s.answer.text) a.text = s.answer.text; out.push(a); }
-    for (const t of s.thread || []) out.push({ q, type: "thread", text: t });
+    if (s.answer) { const a = { q, type: "answer", kind: s.answer.kind }; if (s.answer.option) a.option = s.answer.option; if (s.answer.options) a.options = s.answer.options; if (s.answer.text) a.text = s.answer.text; if (s.answer.figure) a.figure = s.answer.figure; out.push(a); }
+    for (const t of s.thread || []) out.push({ q, type: "thread", text: noteText(t), ...(noteFigure(t) && { figure: noteFigure(t) }) });
   }
-  for (const t of local.vfeedback) out.push({ type: "visual-feedback", text: t, subagent: useSubagent() });
+  for (const t of local.vfeedback) { const { figure } = splitLabel(t); out.push({ type: "visual-feedback", text: t, ...(figure && { figure }), subagent: useSubagent() }); }
   return out;
 }
 function sendState(needStaged = true) {
@@ -974,14 +1042,16 @@ function keepPlace(was) {
   const moved = $(was.id).getBoundingClientRect().top - was.top;
   if (Math.abs(moved) >= 1) scrollBy({ top: moved, behavior: "instant" });
 }
-function render() { const y = scrollY, place = placeOf();
+let shownStuck = false;
+function render() { const y = scrollY, place = placeOf(); shownStuck = drawStuck();
   withThreadScroll(() => withFocus(() => { const b = document.body.classList; const vis = activeView() === "visualize";
     b.toggle("visualize", vis); b.toggle("split", isSplit()); b.toggle("has-visual", hasVisual()); b.toggle("list-only", !vis && selected === null);
     renderBanner(); renderHeader(); renderNav(); renderMain(); renderVisual(); renderAside(); renderFooter(); }));
   const changed = activeView() !== shownView;
   if (changed && shownView && narrow()) viewScroll[shownView] = y;
   if (changed) shownView = activeView(); else if (!jump) keepPlace(place);
-  if (changed || jump) { settling = true; requestAnimationFrame(settleView); } }
+  if (changed || jump) { settling = true; requestAnimationFrame(settleView); }
+  if (locked() !== sentLocked || JSON.stringify(figureLinks()) !== sentFigures) syncVisual(); }
 function tick() { renderStatus(); renderSend(); renderFinish(); }
 function withFocus(fn) {
   const act = document.activeElement; const keep = act && act.tagName === "TEXTAREA" ? { id: act.id, s: act.selectionStart, e: act.selectionEnd } : null;
@@ -989,7 +1059,7 @@ function withFocus(fn) {
   fn();
   if (keep) { const el = $(keep.id); if (el) { el.focus({ preventScroll: true }); try { el.setSelectionRange(keep.s, keep.e); } catch {} } }
   else if (row) questionRow(row.dataset.q)?.focus({ preventScroll: true });
-  else if (act?.id === "close-question") $("close-question")?.focus({ preventScroll: true });
+  else if (act?.id === "close-question" || act?.id === "list-only") $(act.id)?.focus({ preventScroll: true });
 }
 // Every render replaces the discussion panel with a fresh element, and a fresh element starts
 // at scrollTop 0: a send, or the agent's reply landing, used to throw you back to the top of a
@@ -1085,7 +1155,8 @@ function renderVisual() {
   strip.innerHTML = `<span class="kind">${v.kind === "diagram" ? "Diagram" : "Prototype"}</span>
     <span class="ver"><b>v${esc(v.version)}</b>${v.note ? " · " + esc(v.note) : ""}${v.at ? " · " + timeOf(v.at) : ""}</span>
     ${v.stale ? `<span id="visual-stale" role="status">Out of date · regenerate to include the latest decisions</span>` : ""}
-    <span class="right">${busy ? `<span class="spin"></span> regenerating…` : lk ? "" : `<a href="#" id="regen"${regenTitle ? ` title="${esc(regenTitle)}"` : ""}>Regenerate</a>`}</span>`;
+    <span class="right">${busy ? `<span class="spin"></span> regenerating…` : lk ? "" : `<a href="#" id="regen"${regenTitle ? ` title="${esc(regenTitle)}"` : ""}>Regenerate</a>`}</span>${lk ? "" : `<button type="button" id="to-comment">Comment</button>`}`;
+  const tc = $("to-comment"); if (tc) tc.onclick = () => { const box = $("aside").querySelector("textarea"); scrollTo(0, document.documentElement.scrollHeight); if (box) box.focus({ preventScroll: true }); };
   const r = $("regen"); if (r) r.onclick = (e) => { e.preventDefault(); visualize(); };
 }
 function renderStatus() {
@@ -1105,6 +1176,11 @@ let navShown = null;
 function renderNav() {
   const nav = $("nav"), was = nav.scrollTop; nav.innerHTML = "";
   if (!S) return;
+  if (qs().length) {
+    const only = selected === null, name = only ? "Show the question again" : "Show the list only";
+    nav.insertAdjacentHTML("beforeend", `<div class="nav-top"><span>Questions</span><button type="button" id="list-only" aria-pressed="${only}" aria-label="${name}" title="${name}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/><path d="${only ? "m14 9 3 3-3 3" : "m17 9-3 3 3 3"}"/></svg></button></div>`);
+    $("list-only").onclick = () => { if (selected !== null) return closeQuestion(true); selected = byId(lastSelected) ? lastSelected : firstOpen()?.id; render(); };
+  }
   if (S.note) { const n = document.createElement("div"); n.className = "note"; n.textContent = S.note; nav.appendChild(n); }
   const all = rounds();
   if (!all.length) { nav.insertAdjacentHTML("beforeend", `<div class="empty">Waiting for the first round…</div>`); return; }
@@ -1126,8 +1202,9 @@ function renderNav() {
       const mark = s ? `<span class="mark staged">staged</span>`
         : pendingActions(q.id).some((a) => a.type !== "explore") ? `<span class="mark pending"><span class="spin"></span>sent</span>`
         : `<span class="mark ${esc(q.status)}">${q.status === "answered" ? CHECK + esc(keyLabel(q.answer) || "text") : esc(q.status)}</span>`;
-      el.innerHTML = `<span class="id">${esc(q.id).toUpperCase()}</span><span class="t">${esc(q.title)}</span>${mark}${word}`;
-      el.onclick = () => { if (q.id === selected) return closeQuestion(); selected = q.id; render(); };
+      const coming = pictureComing(q) ? `<span class="sword coming">Picture coming</span>` : "";
+      el.innerHTML = `<span class="id">${esc(q.id).toUpperCase()}</span><span class="t">${esc(q.title)}</span>${mark}${word}${coming}`;
+      el.onclick = () => { if (q.id === selected) return; selected = q.id; render(); };
       nav.appendChild(el);
     }
   }
@@ -1138,13 +1215,13 @@ function renderNav() {
   if (key === navShown || !sel || !nav.clientHeight) return;
   navShown = key;
   const row = sel.getBoundingClientRect(), listTop = nav.getBoundingClientRect().top;
-  const above = row.top - listTop, gap = narrow() ? 12 : 0;
+  const above = row.top - listTop - nav.querySelector(".nav-top").offsetHeight, gap = narrow() ? 12 : 0;
   if (above < 0) nav.scrollTop += above;
   // Round down the limit so the gap cannot clip the top of a tall row.
   else nav.scrollTop += Math.max(0, Math.min(row.bottom + gap - listTop - nav.clientHeight, Math.floor(above)));
 }
 function renderMain() {
-  const main = $("main"); const q = byId(selected);
+  const main = $("main"); const q = byId(selected); hideTip();
   if (!q) { main.innerHTML = `<p class="empty">${S && qs().length ? "Pick a question on the left." : "No questions yet."}</p>`; return; }
   const s = local.staged[q.id] || {}; const lk = locked(); const d = local.drafts[q.id] || {};
   const rec = q.rec || {};
@@ -1177,7 +1254,8 @@ function renderMain() {
   if (stagedLine) stagedLine = `<div class="staged-line">${stagedLine}<a href="#" id="clear-staged">clear</a></div>`;
   const pendBits = pend.filter((a) => a.type === "defer" || a.type === "reopen").map((a) => a.type);
   if (pendBits.length) stagedLine += `<div class="pending-line"><span class="spin"></span>Sent: ${pendBits.join(", ")} this question · waiting for the agent</div>`;
-  const controls = lk ? "" : `
+  const coming = pictureComing(q);
+  const controls = lk ? "" : coming ? `<div class="links"><a href="#" id="defer">Defer this question</a></div>` : `
       <div class="answer-row">
         <textarea id="free" placeholder="${q.status === "answered" ? "Change your answer, or add nuance…" : (q.options || []).length ? "Free-text answer, if none of the options fit…" : "Your answer…"}">${esc(d.free || "")}</textarea>
         <button id="stage-text" type="button" title="Stage text (⌘↩)">Stage text</button>
@@ -1188,39 +1266,77 @@ function renderMain() {
   const exploreBtn = (q.options || []).length && !lk
     ? `<button id="explore" type="button"${exploring || gate.disabled ? " disabled" : ""}${gate.disabled && gate.why ? ` title="${esc(gate.why)}"` : ""}>${exploring ? `<span class="spin"></span> Exploring…` : q.explore ? "Explore again" : "Explore deeper"}</button>` : "";
   const picked = (q.status === "answered" && q.answer) || !!s.answer || !!pendAnswer;
-  main.innerHTML = `<article class="card${lk ? " locked" : ""}${picked ? " picked" : ""}">
+  main.innerHTML = `<article class="card${lk ? " locked" : ""}${coming ? " coming" : ""}${picked ? " picked" : ""}">
       <div class="card-top"><div class="crumb">${crumb.join("")}</div><button type="button" id="close-question" aria-label="Close details">×</button></div>
       ${pill}
       <div class="title-row"><h2 tabindex="-1">${esc(q.title)}</h2>${exploreBtn}</div>
       <p class="body">${md(q.body)}</p>
       ${(q.figures || []).length && hasVisual() ? `<div class="figs"><span>Look at:</span>${q.figures.map((f) => `<button type="button" data-fig="${attr(f)}" title="Show this in the visual">${esc(f)} →</button>`).join("")}</div>` : ""}
+      ${coming ? `<p class="coming-line" role="status"><span class="spin"></span><span><b>Picture coming.</b> This question needs its picture; you can answer once it is drawn. The other questions are open now.</span></p>` : ""}
       ${opts && isMulti(q) ? `<p class="multi-hint">Pick one or more</p>` : ""}
       ${opts ? `<ul class="opts">${opts}</ul>` : ""}
       ${why}${stagedLine}${controls}
     </article>`;
   $("close-question").onclick = closeQuestion;
-  main.querySelectorAll("[data-go]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); if (byId(a.dataset.go)) { selected = a.dataset.go; render(); } }));
+  main.querySelectorAll("[data-go]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); if (byId(a.dataset.go)) { selected = a.dataset.go; render(); followPicture(); } }));
   main.querySelectorAll("[data-fig]").forEach((b) => (b.onclick = () => showFigure(b.dataset.fig)));
   if (lk) return;
-  main.querySelectorAll(".opt:not(.text-answer)").forEach((o) => (o.onclick = (e) => { if (e.target.closest("a")) return; if (isMulti(q)) toggleOption(q, o.dataset.opt); else stageAnswer(q.id, { kind: o.dataset.opt === rec.option ? "accept" : "option", option: o.dataset.opt }); }));
+  if (!coming) main.querySelectorAll(".opt:not(.text-answer)").forEach((o) => (o.onclick = (e) => { if (e.target.closest("a, .chip[data-why]")) return; if (isMulti(q)) toggleOption(q, o.dataset.opt); else stageAnswer(q.id, { kind: o.dataset.opt === rec.option ? "accept" : "option", option: o.dataset.opt }); }));
   const ar = $("accept-rec"); if (ar) ar.onclick = (e) => { e.preventDefault(); stageKeys(q, recKeys(q)); };
   const ex = $("explore"); if (ex) ex.onclick = () => explore(q.id);
-  $("stage-text").onclick = () => { if (uploading) return; const t = $("free").value.trim(); if (t) { (local.drafts[q.id] = local.drafts[q.id] || {}).free = ""; stageAnswer(q.id, { kind: "text", text: t }); } };
-  $("free").oninput = (e) => { (local.drafts[q.id] = local.drafts[q.id] || {}).free = e.target.value; save(); renderFooter(); };
+  if (!coming) $("stage-text").onclick = () => { if (uploading) return; const t = $("free").value.trim(); if (t) { (local.drafts[q.id] = local.drafts[q.id] || {}).free = ""; stageAnswer(q.id, { kind: "text", text: t }); } };
+  if (!coming) $("free").oninput = (e) => { (local.drafts[q.id] = local.drafts[q.id] || {}).free = e.target.value; save(); renderFooter(); };
   const cl = $("clear-staged"); if (cl) cl.onclick = (e) => { e.preventDefault(); clearStaged(q.id); };
   const df = $("defer"); if (df) df.onclick = (e) => { e.preventDefault(); stageDefer(q.id); };
   const ro = $("reopen"); if (ro) ro.onclick = (e) => { e.preventDefault(); stageReopen(q.id); };
+}
+// A question's discussion, as it reads on the page: its own thread, plus every comment made on a picture it
+// uses, wherever that was typed, in time order. from says where, when it is not simply this thread.
+const placeText = (figure, from) => [figure && `On ${figure}`, from && `typed ${from}`].filter(Boolean).join(" · ");
+const onQ = (id) => "on " + String(id).toUpperCase();
+function recordedNotes(q) {
+  const figs = figuresOf(q), time = (m) => Date.parse(m.at) || 0;
+  const out = (Array.isArray(q.thread) ? q.thread : []).map((m) => ({ ...m, from: placeText(m.figure) }));
+  const shared = [];
+  for (const o of qs()) if (o.id !== q.id) {
+    for (const m of Array.isArray(o.thread) ? o.thread : []) if (m.figure && figs.includes(m.figure)) shared.push({ ...m, from: placeText(m.figure, onQ(o.id)) });
+    const a = o.answer; if (a && a.text && a.figure && figs.includes(a.figure)) shared.push({ who: "user", text: a.text, from: placeText(a.figure, onQ(o.id) + ", as its answer") });
+  }
+  for (const m of (visual() && Array.isArray(visual().thread) ? visual().thread : [])) {
+    const s = splitLabel(String(m.text)), figure = m.figure || s.figure;
+    if (figure && figs.includes(figure)) shared.push({ ...m, text: s.figure === figure ? s.text : m.text, from: placeText(figure, "on the picture") });
+  }
+  for (const m of shared.sort((a, b) => time(a) - time(b))) { const i = out.findIndex((x) => time(x) > time(m)); if (i < 0 || !time(m)) out.push(m); else out.splice(i, 0, m); }
+  return out;
+}
+const msgHtml = (cls, who, from, text, extra = "") => `<div class="msg ${cls}"><div class="who">${who}</div>${from ? `<div class="from">${esc(from)}</div>` : ""}<div class="text">${rich(text)}</div>${extra}</div>`;
+// The same places, for what is sent but not handled yet, then what is staged.
+function unsentNotes(q, lk) {
+  const figs = figuresOf(q), s = local.staged[q.id] || {}, here = (f) => !!f && figs.includes(f), out = [];
+  const spin = (a) => `<span class="spin"></span>you · sending${a.type === "answer" ? " as the answer" : ""}`;
+  for (const a of local.pending.flatMap((p) => p.actions)) {
+    if (a.q === q.id && (a.type === "thread" || (a.type === "answer" && a.figure))) out.push(msgHtml("user pending", spin(a), placeText(a.figure), a.text));
+    else if (a.q !== q.id && a.text && here(a.figure)) out.push(msgHtml("user pending", spin(a), placeText(a.figure, a.q ? onQ(a.q) : "on the picture"), a.q ? a.text : splitLabel(a.text).text));
+  }
+  const rm = (key, i) => (lk ? "" : `<a href="#" class="rm" data-${key}="${i}" title="Remove">×</a>`);
+  if (s.answer && s.answer.figure) out.push(msgHtml("user staged", "you · staged as your answer", placeText(s.answer.figure), s.answer.text, rm("rma", 0)));
+  (s.thread || []).forEach((t, i) => out.push(msgHtml("user staged", "you · staged", placeText(noteFigure(t)), noteText(t), rm("rm", i))));
+  for (const [id, o] of Object.entries(local.staged)) if (id !== q.id) {
+    if (o.answer && here(o.answer.figure)) out.push(msgHtml("user staged", "you · staged", placeText(o.answer.figure, onQ(id) + ", as its answer"), o.answer.text));
+    for (const t of o.thread || []) if (here(noteFigure(t))) out.push(msgHtml("user staged", "you · staged", placeText(noteFigure(t), onQ(id)), noteText(t)));
+  }
+  local.vfeedback.forEach((t, i) => { const n = splitLabel(t); if (here(n.figure)) out.push(msgHtml("user staged", "you · staged", placeText(n.figure, "on the picture"), n.text,
+    rm("rmf", i) + (lk || pictureComing(q) ? "" : `<a href="#" class="use" data-use="${i}">Use as my answer to ${esc(q.id).toUpperCase()}</a>`))); });
+  return out.join("");
 }
 function renderAside() {
   const aside = $("aside");
   if (panelIsVisual()) return renderFeedback(aside);
   const q = byId(selected);
-  if (!q) { aside.innerHTML = isSplit() ? `<div class="head">${panelTabs()}</div>` : ""; bindPanelTabs(aside); return; }
-  const s = local.staged[q.id] || {}; const lk = locked(); const d = local.drafts[q.id] || {};
-  const thread = Array.isArray(q.thread) ? q.thread : [];
-  const msgs = thread.map((m) => `<div class="msg ${m.who === "agent" ? "agent" : "user"}"><div class="who">${esc(m.who)}${m.at ? " · " + timeOf(m.at) : ""}</div><div class="text">${rich(m.text)}</div></div>`).join("")
-    + pendingActions(q.id).filter((a) => a.type === "thread").map((a) => `<div class="msg user pending"><div class="who"><span class="spin"></span>you · sending</div><div class="text">${rich(a.text)}</div></div>`).join("")
-    + (s.thread || []).map((t, i) => `<div class="msg user staged"><div class="who">you · staged</div><div class="text">${rich(t)}</div>${lk ? "" : `<a href="#" class="rm" data-rm="${i}" title="Remove">×</a>`}</div>`).join("");
+  if (!q) { aside.innerHTML = ""; return; }
+  const lk = locked(); const d = local.drafts[q.id] || {}, ID = esc(q.id).toUpperCase();
+  const thread = recordedNotes(q), picture = activeView() === "visualize" ? pictureOf(q) : null;
+  const msgs = thread.map((m) => msgHtml(m.who === "agent" ? "agent" : "user", esc(m.who) + (m.at ? " · " + timeOf(m.at) : ""), m.from, m.text)).join("") + unsentNotes(q, lk);
   const rec = q.rec || {};
   let explore = "";
   if (q.explore && Array.isArray(q.explore.rows) && q.explore.rows.length) {
@@ -1231,23 +1347,30 @@ function renderAside() {
   }
   if (isExploring(q.id)) explore += `<div class="explore-wait"><span class="spin"></span> Exploring: the agent is writing a pros and cons table for this question.</div>`;
   aside.innerHTML = `
-    <div class="head"><h3>Discussion</h3><div class="sub">${esc(q.id).toUpperCase()} · ${esc(q.title)}<span class="count">${thread.length} message${thread.length === 1 ? "" : "s"}</span></div>${panelTabs()}</div>
+    <div class="head${picture ? " pic" : ""}"><h3>${picture ? `Commenting for ${ID}` : "Discussion"}</h3><div class="sub">${picture ? esc(picture) : `${ID} · ${esc(q.title)}`}<span class="count">${thread.length} message${thread.length === 1 ? "" : "s"}</span></div>${panelTabs()}</div>
     <div class="msgs">${explore}${msgs || (explore ? "" : `<div class="empty-thread">Nothing yet. Ask anything about this question; the agent answers here on the next send.</div>`)}</div>
-    ${lk ? "" : `<div class="compose"><textarea id="thread-in" placeholder="Dig deeper on ${esc(q.id).toUpperCase()}…">${esc(d.thread || "")}</textarea><button id="stage-thread" type="button" title="Stage message (⌘↩)">Add to discussion</button></div>`}`;
+    ${lk ? "" : `<div class="compose"><textarea id="thread-in" placeholder="${picture ? `Comment on this picture for ${ID}…` : `Dig deeper on ${ID}…`}">${esc(d.thread || "")}</textarea>${picture
+      ? `<div class="as">${pictureComing(q) ? "" : `<button id="stage-answer" type="button">Use as my answer</button>`}<button id="stage-thread" type="button" title="Stage message (⌘↩)">Just ask</button></div>`
+      : `<button id="stage-thread" type="button" title="Stage message (⌘↩)">Add to discussion</button>`}</div>`}`;
   aside.querySelectorAll("[data-rm]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); removeThread(q.id, Number(a.dataset.rm)); }));
+  aside.querySelectorAll("[data-rma]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); clearStaged(q.id); }));
+  aside.querySelectorAll("[data-rmf]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); removeFeedback(Number(a.dataset.rmf)); }));
+  aside.querySelectorAll("[data-use]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); if (uploading) return;
+    const n = splitLabel(local.vfeedback.splice(Number(a.dataset.use), 1)[0]); stageAnswer(q.id, { kind: "text", text: n.text, figure: n.figure }); }));
   bindPanelTabs(aside);
   if (lk) return;
-  $("stage-thread").onclick = () => { const t = $("thread-in").value.trim(); if (t) stageThread(q.id, t); };
-  $("thread-in").oninput = (e) => { (local.drafts[q.id] = local.drafts[q.id] || {}).thread = e.target.value; save(); renderFooter(); };
+  $("stage-thread").onclick = () => { const t = $("thread-in").value.trim(); if (t) stageThread(q.id, t, picture); };
+  const sa = $("stage-answer"); if (sa) sa.onclick = () => { const t = $("thread-in").value.trim(); if (t) answerFromPicture(q.id, t, picture); };
+  $("thread-in").oninput = (e) => { const x = (local.drafts[q.id] = local.drafts[q.id] || {}); x.thread = e.target.value; if (picture) x.figure = picture; else delete x.figure; save(); renderFooter(); };
 }
-// Side by side, the right panel holds one of two threads: the visual's feedback or the question's discussion.
+// In the visual view the panel holds one of two threads: the visual's feedback or the current question's.
 function panelTabs() {
-  if (!isSplit()) return "";
   const vis = panelIsVisual(), q = byId(selected);
+  if (activeView() !== "visualize" || !q) return "";
   return `<div class="aside-tabs" role="group" aria-label="Right panel"><button type="button" data-panel="visual" aria-pressed="${vis}" title="Visual feedback (F)" aria-keyshortcuts="f">Visual feedback<kbd aria-hidden="true">F</kbd></button>`
     + `<button type="button" data-panel="question" aria-pressed="${!vis}" title="Discussion (D)" aria-keyshortcuts="d">Discussion${q ? " · " + esc(q.id).toUpperCase() : ""}<kbd aria-hidden="true">D</kbd></button></div>`;
 }
-const setPanel = (p) => { local.panel = p; save(); render(); };
+const setPanel = (p) => { panelPick = { q: selected, panel: p }; render(); };
 function bindPanelTabs(aside) { aside.querySelectorAll("[data-panel]").forEach((b) => (b.onclick = () => setPanel(b.dataset.panel))); }
 function renderFeedback(aside) {
   const v = visual(); const lk = locked(); const d = local.drafts.__visual || {};
@@ -1362,8 +1485,8 @@ const shown = (sel) => [...document.querySelectorAll(sel)].some((el) => el.getCl
 const KEYS = {
   v: () => hasVisual() && shown("#visualize, #view-switch") && toggleView(),
   s: () => shown("#split-toggle") && $("split-toggle").onclick(),
-  f: () => isSplit() && shown('.aside-tabs [data-panel="visual"]') && setPanel("visual"),
-  d: () => isSplit() && shown('.aside-tabs [data-panel="question"]') && setPanel("question"),
+  f: () => shown('.aside-tabs [data-panel="visual"]') && setPanel("visual"),
+  d: () => shown('.aside-tabs [data-panel="question"]') && setPanel("question"),
   t: () => shown("#terms-toggle") && $("terms-toggle").onclick(),
   l: () => shown("#levels-toggle") && $("levels-toggle").onclick(),
   m: () => shown("#theme-toggle") && $("theme-toggle").onclick(),
@@ -1383,7 +1506,7 @@ document.addEventListener("keydown", (e) => {
     const act = document.activeElement;
     const t = act && typeof act.value === "string" ? act.value.trim() : "";
     if (t) {
-      if (act.id === "thread-in") { const q = byId(selected); if (q) { e.preventDefault(); stageThread(q.id, t); return; } }
+      if (act.id === "thread-in") { const q = byId(selected); if (q) { e.preventDefault(); stageThread(q.id, t, activeView() === "visualize" ? pictureOf(q) : null); return; } }
       if (act.id === "free") { const q = byId(selected); if (q) { if (uploading) { e.preventDefault(); return; } e.preventDefault(); (local.drafts[q.id] = local.drafts[q.id] || {}).free = ""; stageAnswer(q.id, { kind: "text", text: t }); return; } }
       if (act.id === "feedback-in") { e.preventDefault(); stageFeedback(t); return; }
     }
@@ -1428,21 +1551,111 @@ addEventListener("message", (e) => {
     zoomActions(video ? cleanActions(d.actions) : []);
     $("zoom-label").textContent = label;
     // "3 / 8": where this item sits among its board's stills and clips, so the ends are visible
-    const at = Number(d.at), of = Number(d.of);
-    $("zoom-pos").textContent = Number.isInteger(at) && Number.isInteger(of) && of > 1 && at >= 1 && at <= of ? `${at} / ${of}` : "";
+    const at = Number(d.at), of = Number(d.of), group = Number.isInteger(at) && Number.isInteger(of) && of > 1 && at >= 1 && at <= of;
+    zoomAt = group ? { at, of } : null;
+    $("zoom-prev").hidden = $("zoom-next").hidden = !group; $("zoom-prev").disabled = at <= 1; $("zoom-next").disabled = at >= of;
+    $("zoom-reset").hidden = video; document.querySelector("#zoom .tools").hidden = video && !group; zoomSet(1, 0, 0);
+    $("zoom-pos").textContent = group ? `${at} / ${of}` : "";
     $("zoom-hint").innerHTML = [of > 1 && `<span class="keys"><kbd>←</kbd><kbd>→</kbd> previous / next</span>`,
-      !$("zoom-strip").hidden && `<span class="keys"><kbd>space</kbd> play / pause</span>`, !video && "<span>Tap image to zoom</span>"].filter(Boolean).join("");
+      !$("zoom-strip").hidden && `<span class="keys"><kbd>space</kbd> play / pause</span>`, !video && "<span>Double-click to zoom, drag to move</span>"].filter(Boolean).join("");
     // an arrow-key step replaces the image in place, keeping where focus returns on close
-    if ($("zoom").hidden) zoomReturn = document.activeElement;
-    $("zoom").classList.remove("fill"); $("zoom").hidden = false; $("zoom-close").focus();
+    const opening = $("zoom").hidden, act = document.activeElement;
+    if (opening) zoomReturn = act;
+    $("zoom").hidden = false; if (opening || !$("zoom").contains(act) || act.disabled) $("zoom-close").focus();
   }
 });
 $("visual-frame").addEventListener("load", () => {
   syncVisual();
-  if (showPending && Date.now() < showPending.until) postShow(showPending.label);
+  // a reload or a new version starts at the top: bring back the picture you were on
+  const picture = activeView() === "visualize" && !panelIsVisual() ? pictureOf(byId(selected)) : null;
+  if (showPending && Date.now() < showPending.until) postShow(showPending.label); else if (picture) postShow(picture);
   showPending = null;
 });
-$("zoom-img").onclick = () => $("zoom").classList.toggle("fill");
+// ---- the full-screen picture: pinch, drag and double-tap move the image only ----
+// The image fills the pane, fitted by object-fit; zoomed is a transform on it: scale s about the pane's
+// centre, then a shift of x, y px, held so the picture never leaves the pane. The page and the bars never zoom.
+let zoomAt = null, zs = 1, zx = 0, zy = 0;
+const zoomPane = $("zoom-img").parentElement;
+const zoomFit = () => { const i = $("zoom-img"), k = Math.min(i.offsetWidth / i.naturalWidth, i.offsetHeight / i.naturalHeight); return k > 0 && Number.isFinite(k) ? { w: i.naturalWidth * k, h: i.naturalHeight * k, k } : { w: 0, h: 0, k: 1 }; };
+// what one double-tap goes to: the picture's own size, or the full width for a tall one, and at least twice
+const zoomGoal = () => { const f = zoomFit(); return Math.max(2, Math.min(1 / f.k, 4), f.w ? zoomPane.clientWidth / f.w : 1); };
+function zoomSet(s, x, y) {
+  const f = zoomFit(), held = (v, size, room) => { const m = Math.max(0, (size * zs - room) / 2); return Math.min(m, Math.max(-m, v)); };
+  zs = Math.min(Math.max(1, s), Math.max(8, zoomGoal() * 2));
+  zx = held(x, f.w, zoomPane.clientWidth); zy = held(y, f.h, zoomPane.clientHeight);
+  const on = zs > 1.01; if (!on) { zs = 1; zx = zy = 0; }
+  $("zoom-img").style.transform = on ? `translate(${zx}px, ${zy}px) scale(${zs})` : "";
+  $("zoom").classList.toggle("zoomed", on); $("zoom-reset").textContent = on ? "Reset zoom" : "Zoom in";
+}
+// zoom to s keeping the spot under a screen point where it is (the pane's centre without one)
+function zoomAbout(s, px, py) {
+  const r = zoomPane.getBoundingClientRect(), qx = px === undefined ? 0 : px - r.left - r.width / 2, qy = py === undefined ? 0 : py - r.top - r.height / 2;
+  const next = Math.min(Math.max(1, s), Math.max(8, zoomGoal() * 2)), k = next / zs;
+  zoomSet(next, qx - k * (qx - zx), qy - k * (qy - zy));
+}
+const zoomFlip = (px, py) => (zs > 1 ? zoomSet(1, 0, 0) : zoomAbout(zoomGoal(), px, py));
+// the visual knows its own images, so it answers with grill-zoom for the next one (or nothing at either end)
+const zoomStep = (dir) => { if (zoomAt && (zoomAt.at + dir < 1 || zoomAt.at + dir > zoomAt.of)) return; $("visual-frame").contentWindow.postMessage({ type: "grill-zoom-step", dir }, "*"); };
+$("zoom-prev").onclick = () => zoomStep(-1); $("zoom-next").onclick = () => zoomStep(1); $("zoom-reset").onclick = () => zoomFlip();
+addEventListener("resize", () => { if (!$("zoom").hidden) zoomSet(zs, zx, zy); });
+{
+  const pts = new Map(); let start = null, lastTap = null;
+  const EDGE = 24; // px at the screen's sides left to the phone's own back swipe
+  // a clip's controls keep their own drags; the rest of it still swipes
+  const onControls = (e) => { const v = $("zoom-video"); return e.target.closest("#zoom-strip") || (!v.hidden && v.controls && e.clientY > v.getBoundingClientRect().bottom - 72); };
+  zoomPane.addEventListener("pointerdown", (e) => {
+    if (e.button || onControls(e)) return;
+    const image = $("zoom-video").hidden;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (image) zoomPane.setPointerCapture(e.pointerId);
+    if (pts.size === 1) start = { x: e.clientX, y: e.clientY, t: e.timeStamp, image, touch: e.pointerType !== "mouse", edge: e.clientX < EDGE || e.clientX > innerWidth - EDGE, zoomed: zs > 1 };
+    else if (start) start.pinch = true;
+  });
+  zoomPane.addEventListener("pointermove", (e) => {
+    const was = pts.get(e.pointerId); if (!was) return;
+    const now = { x: e.clientX, y: e.clientY };
+    if (start?.image && pts.size === 2) {
+      const other = [...pts].find(([id]) => id !== e.pointerId)[1], gap = (p) => Math.hypot(p.x - other.x, p.y - other.y) || 1;
+      zoomSet(zs, zx + (now.x - was.x) / 2, zy + (now.y - was.y) / 2);
+      zoomAbout(zs * gap(now) / gap(was), (now.x + other.x) / 2, (now.y + other.y) / 2);
+    } else if (start?.image && pts.size === 1 && zs > 1) zoomSet(zs, zx + now.x - was.x, zy + now.y - was.y);
+    pts.set(e.pointerId, now);
+  });
+  const end = (e) => {
+    if (!pts.delete(e.pointerId) || pts.size || !start) return;
+    const g = start, dx = e.clientX - g.x, dy = e.clientY - g.y; start = null;
+    if (e.type === "pointercancel" || g.pinch) { lastTap = null; return; }
+    if (Math.hypot(dx, dy) < 10) {
+      if (!g.image || e.timeStamp - g.t > 300) return;
+      if (lastTap && e.timeStamp - lastTap.t < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) { lastTap = null; zoomFlip(e.clientX, e.clientY); }
+      else lastTap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+    } else if (g.touch && !g.zoomed && !g.edge && Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) zoomStep(dx < 0 ? 1 : -1);
+  };
+  zoomPane.addEventListener("pointerup", end); zoomPane.addEventListener("pointercancel", end);
+  // a trackpad pinch arrives as a wheel with ctrlKey; a plain wheel moves a zoomed picture
+  zoomPane.addEventListener("wheel", (e) => { if (!$("zoom-video").hidden) return; e.preventDefault();
+    if (e.ctrlKey) zoomAbout(zs * Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY); else if (zs > 1) zoomSet(zs, zx - e.deltaX, zy - e.deltaY); }, { passive: false });
+  // Safari's own pinch events: without this it would zoom the page behind the picture
+  for (const ev of ["gesturestart", "gesturechange"]) $("zoom").addEventListener(ev, (e) => e.preventDefault());
+}
+// ---- why a rating is mixed or poor ----
+let tipChip = null, tipTapped = false;
+function hideTip() { tipChip = null; $("tip").hidden = true; }
+function showTip(chip, tapped) {
+  const t = $("tip"), head = document.createElement("b"); head.textContent = chip.dataset.axis + ". ";
+  tipChip = chip; tipTapped = tapped; t.replaceChildren(head, chip.dataset.why); t.hidden = false; t.style.left = t.style.top = "0";
+  const c = chip.getBoundingClientRect(), b = t.getBoundingClientRect(), foot = document.querySelector("footer").getBoundingClientRect().top;
+  t.style.left = Math.max(8, Math.min(c.left, innerWidth - b.width - 8)) + "px";
+  t.style.top = (c.bottom + 6 + b.height > foot ? c.top - b.height - 6 : c.bottom + 6) + "px";
+}
+const chipAt = (e) => e.target.closest?.(".chip[data-why]");
+$("main").addEventListener("pointerover", (e) => { const c = chipAt(e); if (c && e.pointerType === "mouse") showTip(c, false); });
+$("main").addEventListener("pointerout", (e) => { if (chipAt(e) && e.pointerType === "mouse" && !tipTapped) hideTip(); });
+$("main").addEventListener("focusin", (e) => { const c = chipAt(e); if (c && c.matches(":focus-visible")) showTip(c, false); });
+$("main").addEventListener("focusout", (e) => { if (chipAt(e)) hideTip(); });
+document.addEventListener("click", (e) => { const c = chipAt(e); if (c && !(c === tipChip && tipTapped)) showTip(c, true); else hideTip(); });
+document.addEventListener("scroll", () => { if (tipChip) hideTip(); }, { capture: true, passive: true });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && tipChip) hideTip(); });
 let zoomReturn = null;
 // clip speed: fast moments (a drag, a toast) are easier to follow slowed down; the choice carries to the next clip
 let zoomRate = 1;
@@ -1581,7 +1794,7 @@ $("zoom-heat").onclick = () => { zoomHeat = !zoomHeat; $("zoom-heat").setAttribu
     else if (e.key === "End" && v.duration > 0) { e.preventDefault(); v.currentTime = v.duration; }
   });
 }
-$("zoom-close").onclick = () => { $("zoom").hidden = true; zoomClear(); if (zoomReturn && zoomReturn.focus) zoomReturn.focus(); zoomReturn = null; };
+$("zoom-close").onclick = () => { $("zoom").hidden = true; zoomSet(1, 0, 0); zoomClear(); if (zoomReturn && zoomReturn.focus) zoomReturn.focus(); zoomReturn = null; };
 addEventListener("keydown", (e) => {
   if ($("zoom").hidden) return;
   if (e.key === "Escape") $("zoom-close").onclick();
@@ -1590,13 +1803,11 @@ addEventListener("keydown", (e) => {
   else if (e.key === " " && !$("zoom-strip").hidden && !(document.activeElement && document.activeElement.closest("input, textarea, [contenteditable]"))) { e.preventDefault(); zoomToggle(); }
   // Tab cycles through the visible buttons (speed, Heatmap, Close, then a clip's native controls or play, the track and action rows) and never leaves the dialog
   else if (e.key === "Tab") {
-    e.preventDefault(); const bs = [...$("zoom").querySelectorAll(".bar button, #zoom-video[controls], #zoom-play, #zoom-track, #zoom-acts button")].filter((b) => b.offsetParent);
+    e.preventDefault(); const bs = [...$("zoom").querySelectorAll(".bar button, #zoom-video[controls], #zoom-play, #zoom-track, #zoom-acts button")].filter((b) => b.offsetParent && !b.disabled);
     const i = bs.indexOf(document.activeElement); bs[(i + (e.shiftKey ? -1 : 1) + bs.length) % bs.length].focus();
   }
-  // the visual knows its own images, so it answers with grill-zoom for the next one (or nothing at either end)
-  else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-    e.preventDefault(); $("visual-frame").contentWindow.postMessage({ type: "grill-zoom-step", dir: e.key === "ArrowRight" ? 1 : -1 }, "*");
-  }
+  else if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); zoomStep(e.key === "ArrowRight" ? 1 : -1); }
+  else if (zs > 1 && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); zoomSet(zs, zx, zy + (e.key === "ArrowUp" ? 80 : -80)); }
 }, true); // capture: a clip's own controls would otherwise take the arrow keys to seek
 </script>
 </body>

@@ -781,8 +781,8 @@ function validateState(s) {
   const texts = (o, keys, where) => { for (const k of keys) check(o, k, str, `${where}.${k} must be a string`); };
   const messages = (list, where) => {
     need(Array.isArray(list), `${where} must be an array`);
-    list.forEach((m, i) => need(isObj(m) && (m.who === "user" || m.who === "agent") && str(m.text) && (m.at === undefined || str(m.at)),
-      `${where}[${i}] must be {"who":"user"|"agent","text":"…","at":"ISO"}`));
+    list.forEach((m, i) => need(isObj(m) && (m.who === "user" || m.who === "agent") && str(m.text) && ["at", "figure"].every((k) => m[k] === undefined || str(m[k])),
+      `${where}[${i}] must be {"who":"user"|"agent","text":"…","at":"ISO"}, plus "figure":"<label>" when it was made on a picture`));
   };
   for (const k of ["topic", "intent", "doc", "project", "created", "note"]) check(s, k, str, `${k} must be a string`);
   if ("finished" in s) {
@@ -833,6 +833,7 @@ function validateState(s) {
     check(q, "body", str, `${w}.body must be a string`);
     check(q, "deps", strs, `${w}.deps must be an array of question ids`);
     check(q, "figures", strs, `${w}.figures must be an array of figure labels`);
+    check(q, "needsVisual", (v) => Number.isInteger(v) && v >= 1, `${w}.needsVisual must be a whole number from 1: the visual version that first shows its picture`);
     check(q, "options", (v) => Array.isArray(v) && v.every((x) => isObj(x) && str(x.k) && (!("text" in x) || str(x.text))),
       `${w}.options must be an array of {"k","text"} with string k and text`);
     check(q, "level", (v) => LEVELS.includes(v), `${w}.level must be one of ${LEVELS.join("|")}`);
@@ -848,10 +849,13 @@ function validateState(s) {
         need(axisKeys.includes(k), `${where}: ${k} is not an axis of this grill (axes: ${axisKeys.join(", ")})`);
         need(RATINGS.includes(v), `${where}.${k} must be one of ${RATINGS.join("|")}`);
       }
+      if (!("reasons" in o)) return;
+      need(isObj(o.reasons), `${w}.options[${i}].reasons must be an object from axis key to a one-line reason`);
+      for (const [k, v] of Object.entries(o.reasons)) need(axisKeys.includes(k) && str(v), `${w}.options[${i}].reasons.${k} must be a string on one of this grill's axes (${axisKeys.join(", ")})`);
     });
     if ("answer" in q) {
       need(isObj(q.answer) && ANSWER_KINDS.includes(q.answer.kind), `${w}.answer.kind must be one of ${ANSWER_KINDS.join("|")}`);
-      texts(q.answer, ["option", "text"], `${w}.answer`);
+      texts(q.answer, ["option", "text", "figure"], `${w}.answer`);
       check(q.answer, "options", strs, `${w}.answer.options must be an array of option letters`);
     }
     if ("explore" in q) {
@@ -890,6 +894,22 @@ function validateAxesChange(previous, next) {
   if (axes(previous) !== axes(next)) bad("axes cannot change while ratings remain; choose axes before rating options");
 }
 
+// A mixed or poor rating says why. Only options this patch writes are held to it, so a grill that was
+// already running when the rule arrived can still be patched.
+function validateReasons(p, next) {
+  const written = new Set((Array.isArray(p.questions) ? p.questions : []).filter((q) => Array.isArray(q?.options)).map((q) => q.id));
+  for (const q of next.questions) {
+    if (!written.has(q.id)) continue;
+    (q.options || []).forEach((o, i) => {
+      for (const [k, v] of Object.entries(o.ratings || {})) {
+        if (v !== "mixed" && v !== "poor") continue;
+        const why = o.reasons?.[k];
+        if (typeof why !== "string" || !why.trim() || /[\r\n]/.test(why.trim())) bad(`${q.id}.options[${i}].reasons.${k} is required with a ${v} rating: one line saying why ${k} is ${v}`);
+      }
+    });
+  }
+}
+
 function cmdPatch(o) {
   const session = mustSession(o);
   const file = path.join(session, "state.json");
@@ -910,7 +930,7 @@ function cmdPatch(o) {
   let state;
   try { state = JSON.parse(fs.readFileSync(file, "utf8")); } catch (e) { die(`state.json in ${session} is not valid JSON, so it was not patched: ${oneLine(e.message)}`); }
   let next;
-  try { next = applyPatch(state, p, new Date().toISOString()); validateState(next); validateAxesChange(state, next); } catch (e) {
+  try { next = applyPatch(state, p, new Date().toISOString()); validateState(next); validateAxesChange(state, next); validateReasons(p, next); } catch (e) {
     // Every failure owes the caller one line, never a stack trace: an error the merge never
     // expected (a patch nested deep enough to overflow clean, say) reports the same way.
     die(e instanceof PatchError ? `patch rejected (state.json unchanged): ${oneLine(e.message)}`
