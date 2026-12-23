@@ -1,0 +1,105 @@
+// Side by side, the right side follows the board you are on: commenting on a board, or scrolling to it,
+// opens its question there. The visual says so with grill-board; this suite plays the visual's part, so
+// each guard is checked against the page alone (the board page's own part is tested where it is built).
+// PLAYWRIGHT_PKG=/path/to/@playwright/test/index.mjs node test/board-follow.e2e.mjs
+// Optional GRILL_EVIDENCE_DIR saves screenshots.
+import { spawn, execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const { chromium } = await import(process.env.PLAYWRIGHT_PKG || "@playwright/test");
+const evidence = process.env.GRILL_EVIDENCE_DIR;
+if (evidence) mkdirSync(evidence, { recursive: true });
+const server = join(dirname(fileURLToPath(import.meta.url)), "..", "server.mjs");
+const env = { ...process.env, GRILL_HOME: mkdtempSync(join(tmpdir(), "grill-follow-")) };
+const cli = (args, input) => execFileSync(process.execPath, [server, ...args], { env, encoding: "utf8", input, cwd: env.GRILL_HOME });
+const results = [];
+const check = (name, ok, extra = "") => { results.push({ name, ok: !!ok }); if (!ok) console.log("FAIL", name, extra); };
+
+const { session } = JSON.parse(cli(["new", "--topic", "Follow the board", "--intent", "Comment from the visual."]));
+const labels = ["S1 · List", "S2 · Card", "S3 · Shared", "S4 · Nobody's"];
+writeFileSync(join(session, "visual.html"), `<!doctype html><title>fixture</title><body>${labels.map((l) => `<figure style="height:700px"><figcaption>${l}</figcaption></figure>`).join("")}<textarea id="box"></textarea>
+<script>window.got = []; addEventListener("message", (e) => { if (e.source === parent) window.got.push(e.data); });</script></body>`);
+const question = (id, figures) => ({ id, round: 1, title: `Question ${id.toUpperCase()}`, body: "Decide this. ".repeat(80), figures, options: [{ k: "A", text: "Yes." }, { k: "B", text: "No." }], rec: { option: "A", why: "It fits." } });
+cli(["patch", "--session", session], JSON.stringify({ agent: { status: "waiting" }, questions: [question("q1", ["S1 · List", "S3 · Shared"]), question("q2", ["S2 · Card"]), question("q3", ["S3 · Shared"])],
+  visual: { kind: "prototype", version: 1, note: "v1", thread: [] } }));
+const child = spawn(process.execPath, [server, "serve", "--session", session], { env, stdio: ["ignore", "pipe", "inherit"] });
+let browser;
+try {
+  const url = await new Promise((resolve, reject) => {
+    let out = ""; const t = setTimeout(() => reject(new Error("Server did not become ready")), 5000);
+    child.stdout.on("data", (c) => { out += c; const line = out.split("\n").find((s) => s.includes('"type":"ready"')); if (line) { clearTimeout(t); resolve(JSON.parse(line).url); } });
+  });
+  browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
+  const open = async (width) => {
+    const page = await (await browser.newContext({ viewport: { width, height: 900 } })).newPage(); page.errors = []; page.on("pageerror", (e) => page.errors.push(String(e)));
+    await page.goto(url); await page.locator(".card").waitFor();
+    await page.locator(width < 761 ? "#view-switch" : "#visualize").click(); await page.locator("body.visualize").waitFor(); await page.waitForTimeout(600);
+    return page;
+  };
+  const page = await open(1440), frame = (p) => p.frameLocator("#visual-frame").locator("body");
+  const post = async (data, p = page) => { await frame(p).evaluate((_, d) => parent.postMessage(d, "*"), data); await p.waitForTimeout(150); };
+  const board = (label, by, p) => post({ type: "grill-board", label, by }, p);
+  const right = async (p = page) => ({ card: await p.locator(".card h2").textContent(), head: await p.locator("aside .head").textContent() });
+  const on = (r, q, label) => r.card === `Question ${q}` && r.head.includes(`Commenting for ${q}`) && r.head.includes(label);
+  const shows = () => frame(page).evaluate(() => window.got.filter((m) => m.type === "grill-show").length);
+
+  // commenting
+  const before = await shows();
+  await frame(page).evaluate(() => document.getElementById("box").focus());
+  await page.locator("main").evaluate((m) => { m.scrollTop = 200; }); await page.waitForTimeout(50);
+  await board("S2 · Card", "comment");
+  check("commenting on a board opens its question, with its comment panel", on(await right(), "Q2", "S2 · Card"), JSON.stringify(await right()));
+  check("a question opened by following starts at its top", (await page.locator("main").evaluate((m) => m.scrollTop)) === 0);
+  check("focus stays in the board's box", await page.evaluate(() => document.activeElement.id) === "visual-frame" && await frame(page).evaluate(() => document.activeElement.id) === "box");
+  await post({ type: "grill-feedback", text: "S2 · Card: the button is too low" });
+  check("the added comment is in view with its staging link", await page.locator("aside .msg.staged", { hasText: "the button is too low" }).isVisible() && await page.locator("aside [data-use]", { hasText: "Stage as answer to Q2" }).isVisible());
+  if (evidence) await page.screenshot({ path: join(evidence, "follow-comment.png") });
+
+  // scrolling
+  await board("S1 · List", "scroll");
+  check("scrolling to a board opens its question", on(await right(), "Q1", "S1 · List"), JSON.stringify(await right()));
+  await board("S3 · Shared", "scroll");
+  check("a shared board keeps the current question and shows that board", on(await right(), "Q1", "S3 · Shared"), JSON.stringify(await right()));
+  await board("S2 · Card", "scroll"); await board("S3 · Shared", "scroll");
+  check("else a shared board opens the question its caption names", on(await right(), "Q1", "S3 · Shared"), JSON.stringify(await right()));
+  await board("S4 · Nobody's", "comment"); await board("nothing", "scroll"); await post({ type: "grill-board", label: 7 }); await post({ type: "grill-board" });
+  check("a board with no question, or a malformed message, changes nothing", on(await right(), "Q1", "S3 · Shared"), JSON.stringify(await right()));
+  check("following never scrolls the boards", (await shows()) === before, `${before} → ${await shows()}`);
+
+  // typing on the right
+  await page.locator("#thread-in").fill("half a thought"); await page.locator("#thread-in").evaluate((t) => t.setSelectionRange(4, 4));
+  await board("S2 · Card", "scroll");
+  check("nothing switches while you type on the right", on(await right(), "Q1", "S3 · Shared") && await page.evaluate(() => document.activeElement.id === "thread-in" && document.activeElement.selectionStart === 4), JSON.stringify(await right()));
+  await frame(page).evaluate(() => document.getElementById("box").focus());
+  await board("S2 · Card", "comment");
+  check("the draft stays with its question", on(await right(), "Q2", "S2 · Card") && (await page.locator("#thread-in").inputValue()) === "");
+  await board("S1 · List", "scroll");
+  check("and with the board it was typed on", on(await right(), "Q1", "S3 · Shared") && (await page.locator("#thread-in").inputValue()) === "half a thought", JSON.stringify(await right()));
+  await page.locator("#thread-in").fill("");
+
+  // a choice made on the right wins over a scroll that was still settling
+  await page.locator("#thread-in").evaluate((t) => t.blur());
+  await page.locator("[data-fig]", { hasText: "S1 · List" }).click(); await board("S2 · Card", "scroll");
+  check("Look at is not undone by a scroll reported just after it", on(await right(), "Q1", "S1 · List"), JSON.stringify(await right()));
+  await page.waitForTimeout(500);
+
+  // an older board page only sends the comment itself
+  await post({ type: "grill-feedback", text: "S2 · Card: from an older board page" });
+  check("an older board page's comment opens its question too", on(await right(), "Q2", "S2 · Card"), JSON.stringify(await right()));
+  check("no page errors", page.errors.length === 0, page.errors.join(" | "));
+
+  for (const width of [1000, 390]) {
+    const p = await open(width), was = await p.locator("aside .head").textContent();
+    await board("S2 · Card", "comment", p); await board("S2 · Card", "scroll", p);
+    check(`${width} wide, with no question beside the visual, nothing follows`, (await p.locator("aside .head").textContent()) === was);
+  }
+} finally {
+  if (browser) await browser.close();
+  child.kill();
+}
+const failed = results.filter((r) => !r.ok);
+console.log(`board follow e2e: ${results.length - failed.length}/${results.length} checks passed${failed.length ? " — FAILED: " + failed.map((r) => r.name).join("; ") : ""}`);
+process.exit(failed.length ? 1 : 0);

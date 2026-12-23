@@ -976,11 +976,25 @@ function showFigure(label) {
   showWhenReady(label);
 }
 function showWhenReady(label) {
-  showPending = { label, until: Date.now() + 5000 };
+  showPending = { label, until: Date.now() + 5000 }; holdFollow = Date.now() + 400;
   requestAnimationFrame(() => requestAnimationFrame(() => postShow(label)));
 }
 // The card beside the visual changed question: the visual follows.
 function followPicture() { const f = isSplit() && pictureOf(byId(selected)); if (f) showWhenReady(f); }
+// And the other way: side by side, the right side follows the board you comment on or scroll to
+// (grill-board), without moving the boards or the focus. It waits while you type on the right, and a board
+// no question names changes nothing. A draft keeps its question on the board it was typed on.
+let holdFollow = 0; // the page has just sent the visual to a board: a scroll still settling there is not a choice
+function followBoard(label) {
+  const link = figureLinks().find((f) => f.label === label);
+  if (!link || !isSplit() || !$("zoom").hidden || $("summary").open) return;
+  const box = document.activeElement;
+  if (box?.tagName === "TEXTAREA" && box.closest("main, aside") && box.value.trim()) return;
+  const q = byId(link.id), draft = local.drafts[q.id] || {}, was = pictureOf(q);
+  figPick[q.id] = (draft.thread || "").trim() && figuresOf(q).includes(draft.figure) ? draft.figure : label;
+  if (q.id !== selected) { selected = q.id; panelPick = null; jump = "question"; } else if (pictureOf(q) === was) return;
+  render();
+}
 // The visual mirrors the staged feedback notes (its own boards' comments with Undo); this page stays the only owner.
 // It also gets, per figure label, the question to go back to (grill-open-question): the current one if
 // it names the figure, else the one the figure was last opened from, else the first that names it.
@@ -1632,13 +1646,16 @@ poll();
 // Message bridge for the visual. The visual runs in a sandboxed frame with an opaque origin, so
 // it cannot touch this page; it may ask only to stage or unstage a feedback note (the user still
 // presses Send), to upload an image for a note, to show one of its images full screen, to open a
-// question this page has (by id), or to run a one-letter shortcut pressed inside it (grill-key). Messages from anything
+// question this page has (by id), to say which board you are on (grill-board), or to run a one-letter
+// shortcut pressed inside it (grill-key). Messages from anything
 // but that frame are ignored, and no request sends anything to the agent.
 addEventListener("message", (e) => {
   const d = e.data;
   if (e.source !== $("visual-frame").contentWindow || !d || typeof d !== "object") return;
   if (d.type === "grill-feedback" && typeof d.text === "string" && d.text.trim() && d.text.length <= 4000 && !locked()) {
-    local.vfeedback.push(d.text.trim()); commit();
+    local.vfeedback.push(d.text.trim()); followBoard(splitLabel(d.text.trim()).figure); commit();
+  } else if (d.type === "grill-board" && typeof d.label === "string") {
+    if (d.by !== "scroll" || Date.now() > holdFollow) followBoard(d.label);
   } else if (d.type === "grill-open-question" && typeof d.id === "string" && byId(d.id)) {
     openQuestion(d.id);
   } else if (d.type === "grill-key" && typeof d.key === "string") {

@@ -133,7 +133,8 @@ On a screen at least 1100 px wide the visual view is
 panel on the right, whose buttons switch it between feedback on the whole visual and the
 question's comments. **Side by side** in the header is a setting, not a view: it shows pressed while the
 setting is on, in either view, and pressing it turns the card beside the visual off or on
-without switching views. Narrower screens show the visual alone and hide the button. Once a
+without switching views. The right side follows the board you comment on or scroll to and opens
+its question, unless you are typing on the right. Narrower screens show the visual alone and hide the button. Once a
 visual exists, the header button (on a phone, a button in the sticky footer, in reach at any
 scroll position) names the view it switches to, **Visual · v2** or **Questions** (on a phone, the
 question it returns to, such as **Question Q9**), and the **V**
@@ -322,10 +323,12 @@ and the box's action sit to its right, level with its top; where that would sque
 narrow panel, or a picture comment with its two actions) they share one row directly below it.
 Attached images show under both.
 
-The visual may post six messages to the page, and the page accepts them only from its own
+The visual may post seven messages to the page, and the page accepts them only from its own
 visual frame: `{type: "grill-open-question", id}` opens the question with that id (an unknown id is
 ignored) on its card, outlined for a moment, beside the visual when side by side and otherwise in
-the questions view; `{type: "grill-key", key}` runs the page's one-letter shortcut for a key pressed inside the
+the questions view; `{type: "grill-board", label, by}` says which board the user is commenting on (`by` is
+`"comment"`) or has scrolled to (`"scroll"`, once the scroll settles), and side by side the page opens that
+figure's question on the right, unless the user is typing there; `{type: "grill-key", key}` runs the page's one-letter shortcut for a key pressed inside the
 visual, whose keys never reach the page (`v`, `s`, `f`, `d`, `t`, `l` or `m`; any other key, or any
 key while an image or clip is full screen, is ignored); `{type: "grill-feedback", text}` stages a visual feedback note,
 `{type: "grill-unstage", text}` removes one staged note, `{type: "grill-attach", id, data}`
