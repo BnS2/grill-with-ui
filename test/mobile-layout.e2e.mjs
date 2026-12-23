@@ -119,7 +119,7 @@ try {
     check(`${at} the list icon shows the list only`, await page.locator("main").isHidden() && await page.locator("aside").isHidden() && await row("q6").isVisible());
     await shot("list-only");
     await press(page.locator("#list-only"));
-    check(`${at} the list icon brings the same question back, and the close button is still there`, (await page.locator(".card h2").textContent()) === "Question Q1" && await page.locator("#close-question").isVisible());
+    check(`${at} the list icon brings the same question back, and the question has no close button of its own`, (await page.locator(".card h2").textContent()) === "Question Q1" && await page.getByRole("button", { name: "Close details" }).count() === 0);
 
     // ---- ratings say why ----
     const risk = page.locator('.opt[data-opt="A"] .chip', { hasText: "Risk" }), tip = page.locator("#tip");
@@ -161,11 +161,12 @@ try {
 
     // ---- comments on a picture ----
     await page.locator("#thread-in").fill("Is this list too long?"); await shot("comment-for");
+    check(`${at} the picture's comment buttons read like the question's own`, (await page.locator("aside .as button").allTextContents()).join() === "Stage answer,Add to discussion");
     await press(page.locator("#stage-thread"));
-    check(`${at} Just ask stages it on the question, naming the picture`, (await page.locator("aside .msg.staged").last().textContent()).includes("On B3 · Shared") && (await page.locator("#thread-in").inputValue()) === "");
+    check(`${at} Add to discussion stages it on the question, naming the picture`, (await page.locator("aside .msg.staged").last().textContent()).includes("On B3 · Shared") && (await page.locator("#thread-in").inputValue()) === "");
     await page.locator("#thread-in").fill("Keep the list, make it shorter");
     await press(page.locator("#stage-answer"));
-    check(`${at} Use as my answer stages the same words as the answer`, (await page.locator("aside").textContent()).includes("staged as your answer"));
+    check(`${at} Stage answer stages the same words as the answer`, (await page.locator("aside").textContent()).includes("staged as your answer"));
     // a board's own comment box, inside the picture
     await inFrame(() => parent.postMessage({ type: "grill-feedback", text: "B3 · Shared: Typed under the board" }, "*"));
     await press(sw); await settle();

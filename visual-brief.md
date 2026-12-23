@@ -69,6 +69,11 @@ questions, and must not try to answer the picture:
 **Fit a phone.** The visual is often read at 360 px wide: no sideways page scroll at that width;
 a wide app page or diagram scrolls inside its own box or scales down.
 
+**Fit pictures to the view.** An image in the visual (an exported board, a screenshot) shows whole
+by default, on a computer too: limit its height to the frame as well as its width, for example
+`max-height: calc(100vh - 160px); object-fit: contain`, leaving room for its caption and any
+sticky header. Full size belongs to the full-screen view, not the page.
+
 **Figures and `grill-show`.** The page opens the visual at the picture a question is about, so
 every drawn visual handles its message:
 

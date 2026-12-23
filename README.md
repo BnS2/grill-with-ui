@@ -81,7 +81,7 @@ you want to. Staged actions and typed drafts survive a reload. **Send N to Agent
 ships staged actions together with text left in any question's discussion or the visual
 feedback box, including questions you navigated away from. These notes count toward the
 Send total and can enable Send on their own; sending clears their boxes. A free-text answer
-is sent only once staged (**Stage text**, or ⌘↩ in its box): until then it stays in its box,
+is sent only once staged (**Stage answer**, or ⌘↩ in its box): until then it stays in its box,
 does not count toward Send, and the footer names the question in a warning. If sending fails, carried notes remain
 staged and removable. **Explore deeper** next to a question's title goes to
 the agent the moment you click it, and the pros and cons table for that question's options
@@ -114,10 +114,10 @@ draw fails.
 
 The two views stay in step. From a question, the switch and **Look at** open that question's
 picture; switching back returns to the same question, also when several share the picture. The
-panel then reads **Commenting for Q3**, and what you type there is either **Use as my answer** or
-**Just ask** (a message in that question's discussion). A comment on a picture shows on every
+panel then reads **Commenting for Q3**, and the box offers the question's own two
+buttons: **Stage answer**, or **Add to discussion** (a message in that question's discussion). A comment on a picture shows on every
 question that uses it, with where it was typed; one typed under a board, inside the visual, can be
-used as the answer from there too.
+staged as the answer from there too.
 
 On a screen at least 1100 px wide the visual view is
 **Side by side** by default: the visual on the left, the current question's card and the right

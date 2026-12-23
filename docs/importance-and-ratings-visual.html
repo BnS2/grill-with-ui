@@ -324,7 +324,7 @@ function card() {
     <ul class="opts${taste ? " norate" : ""}" style="${taste ? "margin-top:22px" : ""}">${opts}</ul>
     ${why}
     ${staged[q.id] ? `<div class="staged-line">Staged: option ${staged[q.id]}</div>` : ""}
-    <div class="answer-row"><textarea placeholder="Free-text answer, if none of the options fit…"></textarea><button type="button">Stage text</button></div>
+    <div class="answer-row"><textarea placeholder="Free-text answer, if none of the options fit…"></textarea><button type="button">Stage answer</button></div>
     <div class="links"><a href="#">Defer this question</a></div>
   </article>`;
   m.querySelectorAll(".opt").forEach((o) => (o.onclick = () => { if (q.status === "answered") return; staged[q.id] = o.dataset.k; render(); }));

@@ -284,7 +284,6 @@ try {
   await vz.click();
 
   const q2 = page.getByRole("button", { name: /Case Q2/ });
-  const close = page.getByRole("button", { name: "Close details" });
   const navWidth = async () => (await page.locator("nav").boundingBox()).width;
   const listWidth = await navWidth();
   await q2.focus();
@@ -298,19 +297,20 @@ try {
   check("wide: the list icon hides the question and widens the list, keeping focus", await page.locator("main").isHidden() && await navWidth() > listWidth
     && await listOnly.getAttribute("aria-pressed") === "true" && await listOnly.evaluate((el) => el === document.activeElement));
   await page.keyboard.press("Enter");
-  check("wide: the same icon brings the question back", await close.isVisible() && await navWidth() === listWidth && await page.locator(".card h2").textContent() === "Case Q2");
+  check("wide: the same icon brings the question back", await page.locator("main").isVisible() && await navWidth() === listWidth && await page.locator(".card h2").textContent() === "Case Q2");
 
   await vz.click();
   const visualWidth = async () => (await page.locator("#visual").boundingBox()).width;
   const splitWidth = await visualWidth();
-  await close.focus();
-  await page.keyboard.press("Enter");
-  check("wide: Close details gives the visual room and returns focus to it", await page.locator("main").isHidden()
-    && await visualWidth() > splitWidth && await page.locator("#visual-frame").evaluate((el) => el === document.activeElement)
-    && (await pressed()) === "true");
+  await page.locator("#split-toggle").click();
+  check("wide: Side by side gives the visual the card's room, with no close button on the card", await page.locator("main").isHidden() && await visualWidth() > splitWidth
+    && await page.getByRole("button", { name: "Close details" }).count() === 0);
+  await page.locator("#split-toggle").click();
+  await vz.click(); await listOnly.click(); await vz.click(); // list alone, then the visual: no question beside it
+  check("wide: with the question hidden the visual has the room", await page.locator("main").isHidden() && await visualWidth() > splitWidth && (await pressed()) === "true");
   await page.frameLocator("#visual-frame").locator("#open-2").click();
-  await close.waitFor();
-  check("wide: the same verdict link reopens the detail beside the visual", await visualWidth() === splitWidth
+  await page.locator("main .card").waitFor();
+  check("wide: a verdict link opens the detail beside the visual", await visualWidth() === splitWidth
     && (await body(page)).split && await headFocused(page, "Case Q2"));
   await vz.click();
   check("wide: no page errors", errors.length === 0, errors.join(" | "));
@@ -409,8 +409,9 @@ try {
   check("phone: reopening restores the staged verdict and both drafts", await ph.locator('.opt.staged[data-opt="B"]').isVisible()
     && await ph.locator("#free").inputValue() === "Draft verdict"
     && await ph.locator("#thread-in").inputValue() === "Draft discussion");
-  const phoneClose = ph.getByRole("button", { name: "Close details" });
-  const closeBox = await phoneClose.boundingBox();
+  // the way back to the list: scroll up from the question, then the icon above it
+  const phoneList = ph.locator("#list-only");
+  await ph.locator("#free").scrollIntoViewIfNeeded();
   let finishUpload;
   const uploadGate = new Promise((resolve) => { finishUpload = resolve; });
   await ph.route("**/attach", async (route) => { await uploadGate; await route.continue(); });
@@ -419,9 +420,11 @@ try {
       name: "evidence.png", mimeType: "image/png", buffer: Buffer.from(pixel, "base64"),
     });
     await ph.locator("body.uploading").waitFor();
-    await phoneClose.tap();
-    check("phone: the X is finger-sized and closes the detail back to its row", closeBox.width >= 44 && closeBox.height >= 44
-      && await ph.locator("main").isHidden() && await phoneRow.evaluate((el) => el === document.activeElement)
+    await ph.evaluate(() => scrollTo(0, 0));
+    const icon = await phoneList.boundingBox(), hit = await phoneList.evaluate((el) => { const r = el.getBoundingClientRect(); return document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("button") === el; });
+    await phoneList.tap();
+    check("phone: from a scrolled question, the icon above it is in reach and goes back to the list", icon.width >= 44 && hit
+      && await ph.locator("main").isHidden() && await phoneRow.isVisible() && await ph.getByRole("button", { name: "Close details" }).count() === 0
       && await phoneRow.locator(".mark.staged").isVisible());
     await ph.getByRole("button", { name: /Case Q1/ }).tap();
   } finally { finishUpload(); }
@@ -435,7 +438,7 @@ try {
     const box = row.getBoundingClientRect(), list = row.closest("nav").getBoundingClientRect();
     return row.getAttribute("aria-expanded") === "true" && box.top >= list.top && list.bottom - box.bottom >= 12;
   });
-  await phoneClose.tap();
+  await phoneList.tap();
   await lastRow.tap();
   check("phone: opening the last case from the list keeps the full row clear of the detail", await lastRowHasRoom());
   await phoneRow.tap();
