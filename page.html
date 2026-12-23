@@ -42,7 +42,6 @@
 
   header { grid-row: 2; grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 14px 28px; border-bottom: 1px solid var(--rule); background: var(--panel); position: relative; }
   #hdr-more, #to-list, #agent-note, #menu-note, #menu-scrim, #agent-short, #theme-toggle .lbl, .nav-top .n { display: none; }
-  .composer { display: contents; } /* a box of its own only on a phone */
   header h1 { font-family: var(--serif); font-weight: 500; font-size: 20px; margin: 0; }
   header .path { color: var(--ink-3); font-size: 13px; }
   #intent { display: none; flex-basis: 100%; order: 10; font-size: 14px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -154,10 +153,7 @@
     /* the panel's buttons name its thread, so the heading gives its row to the messages */
     body.visualize.split aside .head { padding: 12px 22px 8px; } body.visualize.split aside .head:not(.pic) h3 { display: none; }
     body.visualize.split aside .head .sub { margin-top: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    /* the add-image row and the add button share a row under a shorter box */
-    body.visualize.split aside .compose { padding: 10px 22px 12px; gap: 6px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-    body.visualize.split aside .compose textarea { grid-column: 1 / -1; min-height: clamp(84px, 13vh, 140px); }
-    body.visualize.split aside .compose .att-row { margin-top: 0; }
+    body.visualize.split aside .compose { padding: 10px 22px 12px; }
     body.visualize.split footer { grid-row: 5; }
   }
 
@@ -201,8 +197,8 @@
   .chip.p { background: var(--chip-p-bg); color: var(--chip-p-ink); border-color: var(--chip-p-line); }
   .opt.chosen { background: var(--ok-soft); border-color: var(--ok); } .opt.chosen .k, .opt.chosen .tag { color: var(--ok); } .opt.chosen .check { visibility: visible; }
   /* Once an answer is picked (staged or recorded), everything but the picked box reads as disabled; hover or focus wakes a part back up. */
-  .card.picked .body, .card.picked .why, .card.picked .note-taste, .card.picked .answer-row, .card.picked .links, .card.picked .opt:not(.chosen):not(.staged):not(.pending) { opacity: .45; transition: opacity .15s; }
-  .card.picked .opt:not(.chosen):not(.staged):not(.pending):hover, .card.picked .answer-row:focus-within, .card.picked .links:hover { opacity: 1; }
+  .card.picked .body, .card.picked .why, .card.picked .note-taste, .card.picked .composer, .card.picked .links, .card.picked .opt:not(.chosen):not(.staged):not(.pending) { opacity: .45; transition: opacity .15s; }
+  .card.picked .opt:not(.chosen):not(.staged):not(.pending):hover, .card.picked .composer:focus-within, .card.picked .links:hover { opacity: 1; }
   .opt.text-answer { cursor: default; } .opt.text-answer .tag { color: var(--ok); } .opt.text-answer:hover { border-color: var(--ok); }
   .opt.staged { border-color: var(--stage); box-shadow: 0 0 0 1px var(--stage); background: var(--stage-soft); }
   .opt.pending { border-color: var(--stage); border-style: dashed; } .opt.pending .k { color: var(--stage); } .opt .check.pending { visibility: visible; color: var(--stage); display: flex; align-items: center; justify-content: center; }
@@ -215,15 +211,13 @@
   .why.lean b { color: var(--taste); } .note-taste { margin: 10px 0 0; font-size: 13px; color: var(--taste); }
   .staged-line { margin-top: 10px; font-size: 14px; color: var(--stage); } .staged-line a { color: var(--ink-3); font-size: 12px; margin-left: 8px; }
   .pending-line { margin-top: 10px; font-size: 14px; color: var(--stage); display: flex; align-items: center; gap: 8px; }
-  .answer-row { display: flex; gap: 8px; margin-top: 20px; align-items: flex-start; }
   .links { margin-top: 12px; font-size: 13px; display: flex; gap: 14px; } .links a { color: var(--ink-3); text-decoration: none; } .links a:hover { color: var(--accent); }
   textarea { width: 100%; min-height: 60px; font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); resize: vertical; color: var(--ink); }
   textarea:focus { outline: none; border-color: var(--ink-3); }
   textarea.drop { border-color: var(--ink-2); border-style: dashed; }
-  .att-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; color: var(--ink-3); }
-  .att-row button { font-size: 13px; padding: 6px 10px; }
+  .att-row { display: contents; font-size: 13px; color: var(--ink-3); }
   /* the icon is the label (aria-label "Add image") */
-  .att-row .add-image { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 32px; padding: 6px 9px; }
+  .att-row .add-image { display: inline-flex; align-items: center; justify-content: center; padding: 6px 9px; }
   .att-row .add-image svg { display: block; pointer-events: none; }
   .att-row img { height: 44px; border-radius: 6px; border: 1px solid var(--rule); }
   .att-row .err { color: var(--ink-2); }
@@ -264,7 +258,35 @@
   .procon .pro li::marker { color: var(--ok); } .procon .con li::marker { color: var(--accent); }
   aside .compose { padding: 14px 22px 20px; border-top: 1px solid var(--rule); display: grid; gap: 10px; } aside .compose button { justify-self: end; }
   aside .compose .as { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-  @media (min-width: 761px) { aside .compose textarea { min-height: clamp(130px, 20vh, 240px); } }
+
+  /* Every text box is a composer: the text, then Add image, then its actions, with attached images and the
+     upload note below. A pane with room for it has the buttons beside the text, level with its top; a narrow
+     pane, or a box with two actions, has them in one row directly below. The box grows with its text up to a
+     cap, then scrolls. On a phone it is one joined box instead (see the narrow-screen rules). */
+  .card .composer { margin-top: 20px; }
+  .composer :is(.thumbs, .note):empty { display: none; }
+  @media (min-width: 761px) {
+    .card, aside .compose, #summary-body { container: composer-pane / inline-size; }
+    .composer { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; }
+    .composer textarea { grid-area: 1 / 1 / 2 / -1; display: block; min-height: 88px; max-height: 45vh; field-sizing: content; }
+    .composer button { min-height: 44px; }
+    .composer .add-image { grid-area: 2 / 1; min-width: 44px; }
+    .composer > button, .composer .as { grid-area: 2 / 2; justify-self: end; }
+    aside .composer .as { flex-wrap: nowrap; } .composer .as button { white-space: normal; }
+    .composer .thumbs { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; } .composer .note { grid-column: 1 / -1; }
+    @container composer-pane (min-width: 480px) {
+      .composer:not(:has(.as)) { grid-template-columns: minmax(0, 1fr) auto auto;
+        textarea { grid-area: 1 / 1; } .add-image { grid-area: 1 / 2; } > button { grid-area: 1 / 3; } }
+      #summary .composer { grid-template-columns: minmax(0, 1fr) auto; } /* its actions are the dialog's own */
+    }
+    @container composer-pane (max-width: 330px) { aside .composer .as { gap: 6px; } .composer .as button { padding: 5px 6px; font-size: 13px; line-height: 1.2; } }
+    @container composer-pane (max-width: 200px) { .composer > button { padding: 9px 8px; font-size: 13px; } }
+    /* the panel's messages keep some room above a full box, also when the question's card has half the height */
+    aside .composer textarea { max-height: 36vh; }
+    body.visualize.split aside .composer textarea { max-height: max(120px, 18vh); }
+    /* a box that grows needs no handle; a browser that cannot grow it keeps the handle */
+    @supports (field-sizing: content) { .composer textarea { resize: none; } }
+  }
 
   footer { grid-row: 4; grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 14px 28px; border-top: 1px solid var(--rule); background: var(--panel); }
   footer .staged-list { font-size: 13px; color: var(--ink-2); flex: 1; } footer .staged-list b { color: var(--stage); } footer .staged-list .sent { color: var(--stage); display: inline-flex; align-items: center; gap: 6px; }
@@ -396,15 +418,12 @@
     /* Every text box is the same composer, as wide as its pane: the text on top, and one row joined to its
        bottom with Add image on the left and the actions on the right. Attached images show between the two. */
     .composer { display: grid; grid-template-columns: auto minmax(0, 1fr); border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); }
-    .composer:focus-within { border-color: var(--ink-3); } .card .composer { margin-top: 20px; }
-    .composer :is(.answer-row, .att-row) { display: contents; }
+    .composer:focus-within { border-color: var(--ink-3); }
     .composer textarea { grid-area: 1 / 1 / 2 / -1; display: block; min-height: 88px; max-height: 45vh; field-sizing: content; resize: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 10px 10px 0 0; background: none; }
     .composer textarea.drop { outline: 2px dashed var(--ink-2); outline-offset: -4px; }
     .composer .thumbs { grid-area: 2 / 1 / 3 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 8px 0; } .composer .note { grid-area: 3 / 1 / 4 / -1; padding: 8px 12px 0; }
-    .composer :is(.thumbs, .note):empty { display: none; }
     .composer .add-image { grid-area: 4 / 1; justify-self: start; min-width: 44px; margin: 6px; border-color: transparent; }
-    .composer #stage-text, .composer > button, .composer .as { grid-area: 4 / 2; justify-self: end; margin: 6px 6px 6px 0; } .composer .as { gap: 6px; } .composer .as button { padding: 9px 11px; }
-    .card.picked .composer { opacity: .45; transition: opacity .15s; } .card.picked .composer:focus-within { opacity: 1; }
+    .composer > button, .composer .as { grid-area: 4 / 2; justify-self: end; margin: 6px 6px 6px 0; } .composer .as { gap: 6px; } .composer .as button { padding: 9px 11px; }
 
     /* the card: the title has the row to itself, Look at starts on its own line, and the ratings sit in two even columns */
     .title-row { flex-direction: column; align-items: flex-start; gap: 10px; } #explore { min-height: 36px; }
@@ -688,7 +707,7 @@ function attRow(ta) {
   const thumbs = document.createElement("span"); thumbs.className = "thumbs";
   const note = document.createElement("span"); note.className = "note";
   row.append(btn, pick, thumbs, note);
-  const host = ta.closest(".answer-row") || ta; host.after(row);
+  ta.after(row);
   return (ta._att = row);
 }
 function refreshAttRow(ta) {
@@ -971,7 +990,7 @@ const figureLinks = () => { const out = [], seen = new Set();
   for (const q of qs()) for (const f of figuresOf(q)) if (!seen.has(f)) { seen.add(f); out.push({ label: f, id: names(selected, f) ? selected : names(cameFrom[f], f) ? cameFrom[f] : q.id }); }
   return out; };
 function syncVisual() { const w = $("visual-frame").contentWindow; sentLocked = locked(); const figures = figureLinks(); sentFigures = JSON.stringify(figures);
-  if (w) w.postMessage({ type: "grill-staged", notes: local.vfeedback.slice(), locked: sentLocked, figures }, "*"); }
+  if (w) w.postMessage({ type: "grill-staged", notes: local.vfeedback.slice(), locked: sentLocked, figures, desktop: !narrow() }, "*"); }
 // ---- pending: sent, not yet recorded by the agent (agent.handled < seq) ----
 const pendingActions = (id) => local.pending.flatMap((p) => p.actions.filter((a) => a.q === id));
 const lastPending = () => local.pending[local.pending.length - 1] || null;
@@ -1135,6 +1154,12 @@ const threadKey = () => {
   return "q:" + (selected || "") + (q && q.explore ? "|x" + (q.explore.at || "") : "");
 };
 let shownThread = null;
+// A comment box that grows as you type takes its room from the messages above it: keep the end in view if it was.
+let msgsHeight = 0;
+const msgsSized = new ResizeObserver(([{ target: m }]) => {
+  if (m.clientHeight !== msgsHeight && m.scrollHeight - m.scrollTop - msgsHeight <= BOTTOM_SLACK) m.scrollTop = m.scrollHeight;
+  msgsHeight = m.clientHeight;
+});
 function withThreadScroll(fn) {
   const el = $("aside").querySelector(".msgs");
   const was = el && { key: shownThread, top: el.scrollTop, bottom: el.scrollHeight > el.clientHeight + BOTTOM_SLACK && el.scrollHeight - el.scrollTop - el.clientHeight <= BOTTOM_SLACK };
@@ -1145,6 +1170,8 @@ function withThreadScroll(fn) {
   shownThread = threadKey();
   const now = $("aside").querySelector(".msgs");
   if (now && was && was.key === shownThread) now.scrollTop = was.bottom ? now.scrollHeight : was.top;
+  msgsSized.disconnect();
+  if (now) { msgsHeight = now.clientHeight; msgsSized.observe(now); }
 }
 function renderBanner() {
   const b = $("banner");
@@ -1340,10 +1367,10 @@ function renderMain() {
   if (pendBits.length) stagedLine += `<div class="pending-line"><span class="spin"></span>Sent: ${pendBits.join(", ")} this question · waiting for the agent</div>`;
   const coming = pictureComing(q);
   const controls = lk ? "" : coming ? `<div class="links"><a href="#" id="defer">Defer this question</a></div>` : `
-      <div class="composer"><div class="answer-row">
+      <div class="composer">
         <textarea id="free" placeholder="${q.status === "answered" ? "Change your answer, or add nuance…" : (q.options || []).length ? "Free-text answer, if none of the options fit…" : "Your answer…"}">${esc(d.free || "")}</textarea>
         <button id="stage-text" type="button" title="Stage answer (⌘↩)">Stage answer</button>
-      </div></div>
+      </div>
       <div class="links">${isMulti(q) && recKeys(q).length > 1 ? `<a href="#" id="accept-rec">Accept the recommended ${esc(keyLabel(rec))}</a>` : ""}${isOpen(q) ? `<a href="#" id="defer">Defer this question</a>` : `<a href="#" id="reopen">Reopen this question</a>`}</div>`;
   const exploring = isExploring(q.id);
   const gate = sendState(false);
@@ -1534,6 +1561,7 @@ $("agent-note").onclick = (e) => { const b = e.currentTarget; b.setAttribute("ar
 // Side by side turns the setting on or off, in either view; it never switches views (V and the switch do that).
 $("split-toggle").onclick = () => { local.split = !splitOn(); commit(); };
 wideMQ.addEventListener("change", () => render());
+matchMedia("(max-width: 760px)").addEventListener("change", syncVisual); // the visual cannot tell a phone from a narrow frame
 $("hdr-more").onclick = () => toggleMenu(!document.querySelector("header").classList.contains("open"));
 $("menu-scrim").onclick = () => toggleMenu(false);
 $("terms-toggle").onclick = () => { $("levels").classList.remove("show"); $("terms").classList.toggle("show"); };

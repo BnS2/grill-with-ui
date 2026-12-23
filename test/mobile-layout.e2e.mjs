@@ -199,6 +199,7 @@ try {
     const sw = page.locator(phone ? "#view-switch" : "#visualize"), frameY = () => inFrame(() => scrollY);
     const near = async (want) => { for (let i = 0; i < 20; i++) { if (Math.abs((await frameY()) - want) <= 2) return true; await page.waitForTimeout(50); } return false; };
     const back = () => inFrame(() => window.got.filter((m) => m.type === "grill-staged").at(-1).figures.find((f) => f.label === "B3 · Shared").id);
+    check(`${at} the visual is told which layout the page has`, await inFrame(() => window.got.filter((m) => m.type === "grill-staged").at(-1).desktop) === !phone);
     const open = async (id) => { await page.evaluate(() => scrollTo(0, 0)); if (phone && await page.locator("#to-list").isVisible()) await page.locator("#to-list").tap(); await press(row(id)); await settle(); };
     await open("q2"); await press(sw);
     check(`${at} the switch opens the current question's picture`, await near(900), String(await frameY()));

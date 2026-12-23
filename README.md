@@ -317,6 +317,11 @@ phone it opens the photo picker). The page scales large images to 2000 px, uploa
 `[image: attachments/<name>]` into the text. The file is kept in the session's `attachments/`
 folder, where the agent opens it, and the page shows the marker as a picture.
 
+Every text box grows with what you type, up to a limit, and then scrolls. On a desktop **Add image**
+and the box's action sit to its right, level with its top; where that would squeeze the text (a
+narrow panel, or a picture comment with its two actions) they share one row directly below it.
+Attached images show under both.
+
 The visual may post six messages to the page, and the page accepts them only from its own
 visual frame: `{type: "grill-open-question", id}` opens the question with that id (an unknown id is
 ignored) on its card, outlined for a moment, beside the visual when side by side and otherwise in
@@ -348,8 +353,9 @@ The view also draws a ring or drag arrow with its label over the picture around 
 every action's place at once and stays on across clips. Up to 500 actions are read; bad entries are dropped. A note is never sent until the user
 presses Send, and feedback is refused once the grill is finished. Back the other way, the page posts `{type: "grill-show", label}` when a question's **Look at**
 button opens the visual, so a visual can scroll to and highlight the figure with that label, and the page
-posts `{type: "grill-staged", notes, locked, figures}` to the frame when it loads and whenever the staged
-notes, the finished state or the way back changes; `figures` lists `{label, id}`, the question to go back
+posts `{type: "grill-staged", notes, locked, figures, desktop}` to the frame when it loads and whenever the staged
+notes, the finished state, the way back or the layout changes; `desktop` is false in the phone layout, which a
+visual cannot tell from its own width; `figures` lists `{label, id}`, the question to go back
 to from each figure label (the current one if it names the figure, else the one it was opened from, else the
 first), so a visual can offer it. The page also sends `grill-show` when the switch opens a question's
 picture and after a reload. While an image is full screen, the left and right arrow keys, the Previous and Next buttons and a swipe
