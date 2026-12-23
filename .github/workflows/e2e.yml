@@ -25,3 +25,5 @@ jobs:
       - run: node test/listener.e2e.mjs
       - run: node test/view-switch.e2e.mjs
       - run: node test/mobile-layout.e2e.mjs
+      - run: node test/desktop-composer.e2e.mjs
+      - run: node test/board-follow.e2e.mjs

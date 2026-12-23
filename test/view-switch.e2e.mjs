@@ -89,6 +89,7 @@ try {
   check("wide: side by side keeps the card where it was", Math.abs((await page.locator("main").evaluate((m) => m.scrollTop)) - 400) <= 1);
   await page.frameLocator("#visual-frame").locator("#open-1").waitFor();
   const g0 = await got(page);
+  check("wide: grill-staged says the page has its desktop layout", g0.filter((m) => m.type === "grill-staged").pop().desktop === true);
   check("wide: grill-staged carries each figure's question", JSON.stringify(g0.filter((m) => m.type === "grill-staged").pop().figures) === JSON.stringify([{ label: "B1 · First case", id: "q1" }, { label: "B2 · Second case", id: "q2" }, { label: "B3 · Third case", id: "q3" }]));
   await shot(page, "wide-side-by-side.png");
 

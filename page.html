@@ -42,7 +42,6 @@
 
   header { grid-row: 2; grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 14px 28px; border-bottom: 1px solid var(--rule); background: var(--panel); position: relative; }
   #hdr-more, #to-list, #agent-note, #menu-note, #menu-scrim, #agent-short, #theme-toggle .lbl, .nav-top .n { display: none; }
-  .composer { display: contents; } /* a box of its own only on a phone */
   header h1 { font-family: var(--serif); font-weight: 500; font-size: 20px; margin: 0; }
   header .path { color: var(--ink-3); font-size: 13px; }
   #intent { display: none; flex-basis: 100%; order: 10; font-size: 14px; font-weight: 500; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -154,10 +153,7 @@
     /* the panel's buttons name its thread, so the heading gives its row to the messages */
     body.visualize.split aside .head { padding: 12px 22px 8px; } body.visualize.split aside .head:not(.pic) h3 { display: none; }
     body.visualize.split aside .head .sub { margin-top: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    /* the add-image row and the add button share a row under a shorter box */
-    body.visualize.split aside .compose { padding: 10px 22px 12px; gap: 6px; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-    body.visualize.split aside .compose textarea { grid-column: 1 / -1; min-height: clamp(84px, 13vh, 140px); }
-    body.visualize.split aside .compose .att-row { margin-top: 0; }
+    body.visualize.split aside .compose { padding: 10px 22px 12px; }
     body.visualize.split footer { grid-row: 5; }
   }
 
@@ -201,8 +197,8 @@
   .chip.p { background: var(--chip-p-bg); color: var(--chip-p-ink); border-color: var(--chip-p-line); }
   .opt.chosen { background: var(--ok-soft); border-color: var(--ok); } .opt.chosen .k, .opt.chosen .tag { color: var(--ok); } .opt.chosen .check { visibility: visible; }
   /* Once an answer is picked (staged or recorded), everything but the picked box reads as disabled; hover or focus wakes a part back up. */
-  .card.picked .body, .card.picked .why, .card.picked .note-taste, .card.picked .answer-row, .card.picked .links, .card.picked .opt:not(.chosen):not(.staged):not(.pending) { opacity: .45; transition: opacity .15s; }
-  .card.picked .opt:not(.chosen):not(.staged):not(.pending):hover, .card.picked .answer-row:focus-within, .card.picked .links:hover { opacity: 1; }
+  .card.picked .body, .card.picked .why, .card.picked .note-taste, .card.picked .composer, .card.picked .links, .card.picked .opt:not(.chosen):not(.staged):not(.pending) { opacity: .45; transition: opacity .15s; }
+  .card.picked .opt:not(.chosen):not(.staged):not(.pending):hover, .card.picked .composer:focus-within, .card.picked .links:hover { opacity: 1; }
   .opt.text-answer { cursor: default; } .opt.text-answer .tag { color: var(--ok); } .opt.text-answer:hover { border-color: var(--ok); }
   .opt.staged { border-color: var(--stage); box-shadow: 0 0 0 1px var(--stage); background: var(--stage-soft); }
   .opt.pending { border-color: var(--stage); border-style: dashed; } .opt.pending .k { color: var(--stage); } .opt .check.pending { visibility: visible; color: var(--stage); display: flex; align-items: center; justify-content: center; }
@@ -215,15 +211,13 @@
   .why.lean b { color: var(--taste); } .note-taste { margin: 10px 0 0; font-size: 13px; color: var(--taste); }
   .staged-line { margin-top: 10px; font-size: 14px; color: var(--stage); } .staged-line a { color: var(--ink-3); font-size: 12px; margin-left: 8px; }
   .pending-line { margin-top: 10px; font-size: 14px; color: var(--stage); display: flex; align-items: center; gap: 8px; }
-  .answer-row { display: flex; gap: 8px; margin-top: 20px; align-items: flex-start; }
   .links { margin-top: 12px; font-size: 13px; display: flex; gap: 14px; } .links a { color: var(--ink-3); text-decoration: none; } .links a:hover { color: var(--accent); }
   textarea { width: 100%; min-height: 60px; font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); resize: vertical; color: var(--ink); }
   textarea:focus { outline: none; border-color: var(--ink-3); }
   textarea.drop { border-color: var(--ink-2); border-style: dashed; }
-  .att-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; color: var(--ink-3); }
-  .att-row button { font-size: 13px; padding: 6px 10px; }
+  .att-row { display: contents; font-size: 13px; color: var(--ink-3); }
   /* the icon is the label (aria-label "Add image") */
-  .att-row .add-image { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 32px; padding: 6px 9px; }
+  .att-row .add-image { display: inline-flex; align-items: center; justify-content: center; padding: 6px 9px; }
   .att-row .add-image svg { display: block; pointer-events: none; }
   .att-row img { height: 44px; border-radius: 6px; border: 1px solid var(--rule); }
   .att-row .err { color: var(--ink-2); }
@@ -264,7 +258,35 @@
   .procon .pro li::marker { color: var(--ok); } .procon .con li::marker { color: var(--accent); }
   aside .compose { padding: 14px 22px 20px; border-top: 1px solid var(--rule); display: grid; gap: 10px; } aside .compose button { justify-self: end; }
   aside .compose .as { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
-  @media (min-width: 761px) { aside .compose textarea { min-height: clamp(130px, 20vh, 240px); } }
+
+  /* Every text box is a composer: the text, then Add image, then its actions, with attached images and the
+     upload note below. A pane with room for it has the buttons beside the text, level with its top; a narrow
+     pane, or a box with two actions, has them in one row directly below. The box grows with its text up to a
+     cap, then scrolls. On a phone it is one joined box instead (see the narrow-screen rules). */
+  .card .composer { margin-top: 20px; }
+  .composer :is(.thumbs, .note):empty { display: none; }
+  @media (min-width: 761px) {
+    .card, aside .compose, #summary-body { container: composer-pane / inline-size; }
+    .composer { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; }
+    .composer textarea { grid-area: 1 / 1 / 2 / -1; display: block; min-height: 88px; max-height: 45vh; field-sizing: content; }
+    .composer button { min-height: 44px; }
+    .composer .add-image { grid-area: 2 / 1; min-width: 44px; }
+    .composer > button, .composer .as { grid-area: 2 / 2; justify-self: end; }
+    aside .composer .as { flex-wrap: nowrap; } .composer .as button { white-space: normal; }
+    .composer .thumbs { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; } .composer .note { grid-column: 1 / -1; }
+    @container composer-pane (min-width: 480px) {
+      .composer:not(:has(.as)) { grid-template-columns: minmax(0, 1fr) auto auto;
+        textarea { grid-area: 1 / 1; } .add-image { grid-area: 1 / 2; } > button { grid-area: 1 / 3; } }
+      #summary .composer { grid-template-columns: minmax(0, 1fr) auto; } /* its actions are the dialog's own */
+    }
+    @container composer-pane (max-width: 330px) { aside .composer .as { gap: 6px; } .composer .as button { padding: 5px 6px; font-size: 13px; line-height: 1.2; } }
+    @container composer-pane (max-width: 200px) { .composer > button { padding: 9px 8px; font-size: 13px; } }
+    /* the panel's messages keep some room above a full box, also when the question's card has half the height */
+    aside .composer textarea { max-height: 36vh; }
+    body.visualize.split aside .composer textarea { max-height: max(120px, 18vh); }
+    /* a box that grows needs no handle; a browser that cannot grow it keeps the handle */
+    @supports (field-sizing: content) { .composer textarea { resize: none; } }
+  }
 
   footer { grid-row: 4; grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 14px 28px; border-top: 1px solid var(--rule); background: var(--panel); }
   footer .staged-list { font-size: 13px; color: var(--ink-2); flex: 1; } footer .staged-list b { color: var(--stage); } footer .staged-list .sent { color: var(--stage); display: inline-flex; align-items: center; gap: 6px; }
@@ -396,15 +418,12 @@
     /* Every text box is the same composer, as wide as its pane: the text on top, and one row joined to its
        bottom with Add image on the left and the actions on the right. Attached images show between the two. */
     .composer { display: grid; grid-template-columns: auto minmax(0, 1fr); border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); }
-    .composer:focus-within { border-color: var(--ink-3); } .card .composer { margin-top: 20px; }
-    .composer :is(.answer-row, .att-row) { display: contents; }
+    .composer:focus-within { border-color: var(--ink-3); }
     .composer textarea { grid-area: 1 / 1 / 2 / -1; display: block; min-height: 88px; max-height: 45vh; field-sizing: content; resize: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 10px 10px 0 0; background: none; }
     .composer textarea.drop { outline: 2px dashed var(--ink-2); outline-offset: -4px; }
     .composer .thumbs { grid-area: 2 / 1 / 3 / -1; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 8px 0; } .composer .note { grid-area: 3 / 1 / 4 / -1; padding: 8px 12px 0; }
-    .composer :is(.thumbs, .note):empty { display: none; }
     .composer .add-image { grid-area: 4 / 1; justify-self: start; min-width: 44px; margin: 6px; border-color: transparent; }
-    .composer #stage-text, .composer > button, .composer .as { grid-area: 4 / 2; justify-self: end; margin: 6px 6px 6px 0; } .composer .as { gap: 6px; } .composer .as button { padding: 9px 11px; }
-    .card.picked .composer { opacity: .45; transition: opacity .15s; } .card.picked .composer:focus-within { opacity: 1; }
+    .composer > button, .composer .as { grid-area: 4 / 2; justify-self: end; margin: 6px 6px 6px 0; } .composer .as { gap: 6px; } .composer .as button { padding: 9px 11px; }
 
     /* the card: the title has the row to itself, Look at starts on its own line, and the ratings sit in two even columns */
     .title-row { flex-direction: column; align-items: flex-start; gap: 10px; } #explore { min-height: 36px; }
@@ -688,7 +707,7 @@ function attRow(ta) {
   const thumbs = document.createElement("span"); thumbs.className = "thumbs";
   const note = document.createElement("span"); note.className = "note";
   row.append(btn, pick, thumbs, note);
-  const host = ta.closest(".answer-row") || ta; host.after(row);
+  ta.after(row);
   return (ta._att = row);
 }
 function refreshAttRow(ta) {
@@ -949,29 +968,56 @@ new ResizeObserver(() => { if (narrow()) measureChrome(); }).observe(document.qu
 // figure whose label matches and highlights it; a visual without that message just opens).
 // The frame may still be loading (its listener not yet there), so the label is also replayed
 // once on its next load, if that comes within a few seconds.
-let showPending = null;
-const postShow = (label) => { const w = $("visual-frame").contentWindow; if (w) w.postMessage({ type: "grill-show", label }, "*"); };
+let showPending = null, jumps = 0; // jumps: the number of the last grill-show; a visual returns it in grill-board
+const postShow = (label) => { const w = $("visual-frame").contentWindow; if (w) w.postMessage({ type: "grill-show", label, n: jumps }, "*"); };
 function showFigure(label) {
   if (selected) { figPick[selected] = label; cameFrom[label] = selected; }
   local.view = "visualize"; jump = "visual"; commit();
   showWhenReady(label);
 }
 function showWhenReady(label) {
-  showPending = { label, until: Date.now() + 5000 };
+  jumps++; showPending = { label, until: Date.now() + 5000 }; holdFollow = Date.now() + 400;
   requestAnimationFrame(() => requestAnimationFrame(() => postShow(label)));
 }
 // The card beside the visual changed question: the visual follows.
 function followPicture() { const f = isSplit() && pictureOf(byId(selected)); if (f) showWhenReady(f); }
+// And the other way: side by side, the right side follows the board you comment on or scroll to
+// (grill-board), without moving the boards or the focus. It waits while you type on the right, and a board
+// no question names changes nothing. A draft keeps its question on the board it was typed on.
+let holdFollow = 0; // the same guard by time, for a visual whose reports carry no jump number (n)
+function followBoard(label) {
+  const link = figureLinks().find((f) => f.label === label);
+  if (!link || !isSplit() || !$("zoom").hidden || $("summary").open) return;
+  const box = document.activeElement, inBox = box?.tagName === "TEXTAREA" && !!box.closest("main, aside");
+  if (inBox && (box.value ? box.value !== landed : Date.now() - emptied < 1000)) return;
+  const q = byId(link.id), draft = local.drafts[q.id] || {}, was = pictureOf(q);
+  figPick[q.id] = (draft.thread || "").trim() && figuresOf(q).includes(draft.figure) ? draft.figure : label;
+  if (q.id !== selected) { selected = q.id; panelPick = null; jump = "question"; } else if (pictureOf(q) === was) return;
+  render();
+  if (!inBox) return;
+  // The box may be another question's now, or gone: typing goes on at the end of its draft, never into the shortcuts.
+  const now = document.activeElement?.tagName === "TEXTAREA" ? document.activeElement : $("thread-in") || $("free");
+  if (now) { now.focus({ preventScroll: true }); now.setSelectionRange(now.value.length, now.value.length); landed = now.value; }
+}
+// Only focus on the right does not hold the question (it stays there after staging); text in the box does, and so
+// does having just deleted it all. A draft that following itself opened (landed) holds once you type or click in it.
+let landed = null, emptied = 0;
+document.addEventListener("input", (e) => { if (e.target.tagName === "TEXTAREA") { landed = null; emptied = e.target.value ? 0 : Date.now(); } }, true);
+document.addEventListener("pointerdown", (e) => { if (e.target.tagName === "TEXTAREA") landed = null; }, true);
 // The visual mirrors the staged feedback notes (its own boards' comments with Undo); this page stays the only owner.
 // It also gets, per figure label, the question to go back to (grill-open-question): the current one if
 // it names the figure, else the one the figure was last opened from, else the first that names it.
+// answers are the staged answers made on a figure; answerable, the figures whose question can take one now.
 let sentLocked = null, sentFigures = null;
+const answerable = () => (locked() ? [] : figureLinks().filter((f) => !pictureComing(byId(f.id))).map((f) => f.label));
+const figureAnswers = () => Object.entries(local.staged).filter(([, s]) => s.answer && s.answer.figure).map(([id, s]) => ({ label: s.answer.figure, id, text: s.answer.text }));
+const figureState = () => JSON.stringify([figureLinks(), answerable()]);
 const figureLinks = () => { const out = [], seen = new Set();
   const names = (id, f) => figuresOf(byId(id)).includes(f);
   for (const q of qs()) for (const f of figuresOf(q)) if (!seen.has(f)) { seen.add(f); out.push({ label: f, id: names(selected, f) ? selected : names(cameFrom[f], f) ? cameFrom[f] : q.id }); }
   return out; };
-function syncVisual() { const w = $("visual-frame").contentWindow; sentLocked = locked(); const figures = figureLinks(); sentFigures = JSON.stringify(figures);
-  if (w) w.postMessage({ type: "grill-staged", notes: local.vfeedback.slice(), locked: sentLocked, figures }, "*"); }
+function syncVisual() { const w = $("visual-frame").contentWindow; sentLocked = locked(); sentFigures = figureState();
+  if (w) w.postMessage({ type: "grill-staged", notes: local.vfeedback.slice(), locked: sentLocked, figures: figureLinks(), answers: figureAnswers(), answerable: answerable(), desktop: !narrow() }, "*"); }
 // ---- pending: sent, not yet recorded by the agent (agent.handled < seq) ----
 const pendingActions = (id) => local.pending.flatMap((p) => p.actions.filter((a) => a.q === id));
 const lastPending = () => local.pending[local.pending.length - 1] || null;
@@ -1009,6 +1055,23 @@ function carryTyped() {
 }
 function stageFeedback(text) { if (uploading) return; local.vfeedback.push(text); if (local.drafts.__visual) delete local.drafts.__visual.thread; commit(); }
 function removeFeedback(i) { local.vfeedback.splice(i, 1); commit(); }
+// A comment added under a board becomes a question's answer: it moves, so it is never sent twice. Words it
+// replaces are kept: an answer made on a board is a comment there again, one typed in the card is back in its box.
+function useAsAnswer(i, id) {
+  if (uploading || locked() || pictureComing(byId(id))) return;
+  const n = splitLabel(local.vfeedback.splice(i, 1)[0]), old = (local.staged[id] || {}).answer;
+  if (old && old.kind === "text") {
+    if (old.figure) local.vfeedback.push(`${old.figure}: ${old.text}`);
+    else { const d = (local.drafts[id] ||= {}); d.free = [old.text, typed(d, "free")].filter(Boolean).join("\n"); }
+  }
+  stageAnswer(id, { kind: "text", text: n.text, figure: n.figure });
+}
+// Undo on the board: the answer is a comment again; Undo on that comment removes it.
+function undoFigureAnswer(id, text) {
+  const a = byId(id) && (local.staged[id] || {}).answer;
+  if (!a || !a.figure || a.text !== text) return;
+  local.vfeedback.push(`${a.figure}: ${a.text}`); clearStaged(id);
+}
 function buildActions() {
   const out = [];
   for (const [q, s] of Object.entries(local.staged)) {
@@ -1112,7 +1175,7 @@ function render() { const y = scrollY, place = placeOf(); shownStuck = drawStuck
   if (changed && shownView && narrow()) viewScroll[shownView] = y;
   if (changed) shownView = activeView(); else if (!jump) keepPlace(place);
   if (changed || jump) { settling = true; requestAnimationFrame(settleView); }
-  if (locked() !== sentLocked || JSON.stringify(figureLinks()) !== sentFigures) syncVisual(); }
+  if (locked() !== sentLocked || figureState() !== sentFigures) syncVisual(); }
 function tick() { renderStatus(); renderSend(); renderFinish(); }
 function withFocus(fn) {
   const act = document.activeElement; const keep = act && act.tagName === "TEXTAREA" ? { id: act.id, s: act.selectionStart, e: act.selectionEnd } : null;
@@ -1135,6 +1198,12 @@ const threadKey = () => {
   return "q:" + (selected || "") + (q && q.explore ? "|x" + (q.explore.at || "") : "");
 };
 let shownThread = null;
+// A comment box that grows as you type takes its room from the messages above it: keep the end in view if it was.
+let msgsHeight = 0;
+const msgsSized = new ResizeObserver(([{ target: m }]) => {
+  if (m.clientHeight !== msgsHeight && m.scrollHeight - m.scrollTop - msgsHeight <= BOTTOM_SLACK) m.scrollTop = m.scrollHeight;
+  msgsHeight = m.clientHeight;
+});
 function withThreadScroll(fn) {
   const el = $("aside").querySelector(".msgs");
   const was = el && { key: shownThread, top: el.scrollTop, bottom: el.scrollHeight > el.clientHeight + BOTTOM_SLACK && el.scrollHeight - el.scrollTop - el.clientHeight <= BOTTOM_SLACK };
@@ -1145,6 +1214,8 @@ function withThreadScroll(fn) {
   shownThread = threadKey();
   const now = $("aside").querySelector(".msgs");
   if (now && was && was.key === shownThread) now.scrollTop = was.bottom ? now.scrollHeight : was.top;
+  msgsSized.disconnect();
+  if (now) { msgsHeight = now.clientHeight; msgsSized.observe(now); }
 }
 function renderBanner() {
   const b = $("banner");
@@ -1340,10 +1411,10 @@ function renderMain() {
   if (pendBits.length) stagedLine += `<div class="pending-line"><span class="spin"></span>Sent: ${pendBits.join(", ")} this question · waiting for the agent</div>`;
   const coming = pictureComing(q);
   const controls = lk ? "" : coming ? `<div class="links"><a href="#" id="defer">Defer this question</a></div>` : `
-      <div class="composer"><div class="answer-row">
+      <div class="composer">
         <textarea id="free" placeholder="${q.status === "answered" ? "Change your answer, or add nuance…" : (q.options || []).length ? "Free-text answer, if none of the options fit…" : "Your answer…"}">${esc(d.free || "")}</textarea>
         <button id="stage-text" type="button" title="Stage answer (⌘↩)">Stage answer</button>
-      </div></div>
+      </div>
       <div class="links">${isMulti(q) && recKeys(q).length > 1 ? `<a href="#" id="accept-rec">Accept the recommended ${esc(keyLabel(rec))}</a>` : ""}${isOpen(q) ? `<a href="#" id="defer">Defer this question</a>` : `<a href="#" id="reopen">Reopen this question</a>`}</div>`;
   const exploring = isExploring(q.id);
   const gate = sendState(false);
@@ -1438,8 +1509,7 @@ function renderAside() {
   aside.querySelectorAll("[data-rm]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); removeThread(q.id, Number(a.dataset.rm)); }));
   aside.querySelectorAll("[data-rma]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); clearStaged(q.id); }));
   aside.querySelectorAll("[data-rmf]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); removeFeedback(Number(a.dataset.rmf)); }));
-  aside.querySelectorAll("[data-use]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); if (uploading) return;
-    const n = splitLabel(local.vfeedback.splice(Number(a.dataset.use), 1)[0]); stageAnswer(q.id, { kind: "text", text: n.text, figure: n.figure }); }));
+  aside.querySelectorAll("[data-use]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); useAsAnswer(Number(a.dataset.use), q.id); }));
   bindPanelTabs(aside);
   if (lk) return;
   $("stage-thread").onclick = () => { const t = $("thread-in").value.trim(); if (t) stageThread(q.id, t, picture); };
@@ -1534,6 +1604,7 @@ $("agent-note").onclick = (e) => { const b = e.currentTarget; b.setAttribute("ar
 // Side by side turns the setting on or off, in either view; it never switches views (V and the switch do that).
 $("split-toggle").onclick = () => { local.split = !splitOn(); commit(); };
 wideMQ.addEventListener("change", () => render());
+matchMedia("(max-width: 760px)").addEventListener("change", syncVisual); // the visual cannot tell a phone from a narrow frame
 $("hdr-more").onclick = () => toggleMenu(!document.querySelector("header").classList.contains("open"));
 $("menu-scrim").onclick = () => toggleMenu(false);
 $("terms-toggle").onclick = () => { $("levels").classList.remove("show"); $("terms").classList.toggle("show"); };
@@ -1602,15 +1673,19 @@ document.addEventListener("keydown", (e) => {
 });
 poll();
 // Message bridge for the visual. The visual runs in a sandboxed frame with an opaque origin, so
-// it cannot touch this page; it may ask only to stage or unstage a feedback note (the user still
-// presses Send), to upload an image for a note, to show one of its images full screen, to open a
-// question this page has (by id), or to run a one-letter shortcut pressed inside it (grill-key). Messages from anything
+// it cannot touch this page; it may ask only to stage or unstage a feedback note, also as the answer to
+// its figure's question (the user still presses Send), to upload an image for a note, to show one of its images full screen, to open a
+// question this page has (by id), to say which board you are on (grill-board), or to run a one-letter
+// shortcut pressed inside it (grill-key). Messages from anything
 // but that frame are ignored, and no request sends anything to the agent.
 addEventListener("message", (e) => {
   const d = e.data;
   if (e.source !== $("visual-frame").contentWindow || !d || typeof d !== "object") return;
   if (d.type === "grill-feedback" && typeof d.text === "string" && d.text.trim() && d.text.length <= 4000 && !locked()) {
-    local.vfeedback.push(d.text.trim()); commit();
+    local.vfeedback.push(d.text.trim()); followBoard(splitLabel(d.text.trim()).figure); commit();
+  } else if (d.type === "grill-board" && typeof d.label === "string") {
+    // a scroll from before the last jump reached the visual is not a choice, however late it is reported
+    if (d.by !== "scroll" || (Number.isInteger(d.n) ? d.n >= jumps : Date.now() > holdFollow)) followBoard(d.label);
   } else if (d.type === "grill-open-question" && typeof d.id === "string" && byId(d.id)) {
     openQuestion(d.id);
   } else if (d.type === "grill-key" && typeof d.key === "string") {
@@ -1618,6 +1693,11 @@ addEventListener("message", (e) => {
     shortcut(d.key);
   } else if (d.type === "grill-unstage" && typeof d.text === "string" && !locked()) {
     const i = local.vfeedback.lastIndexOf(d.text); if (i >= 0) { local.vfeedback.splice(i, 1); commit(); }
+  } else if (d.type === "grill-stage-answer" && typeof d.text === "string" && !locked()) {
+    const i = local.vfeedback.lastIndexOf(d.text), label = splitLabel(d.text).figure, link = figureLinks().find((f) => f.label === label);
+    if (i >= 0 && link) { followBoard(label); useAsAnswer(i, link.id); }
+  } else if (d.type === "grill-unstage-answer" && typeof d.id === "string" && typeof d.text === "string" && !locked()) {
+    undoFigureAnswer(d.id, d.text);
   } else if (d.type === "grill-attach" && typeof d.data === "string" && /^data:image\/[\w.+-]+;base64,/.test(d.data) && d.data.length <= 16e6 && !locked()) {
     // the frame cannot reach /attach itself (its origin is opaque), so the page uploads for it
     const frame = e.source, id = String(d.id || "").slice(0, 64);
@@ -1655,7 +1735,7 @@ $("visual-frame").addEventListener("load", () => {
   syncVisual();
   // a reload or a new version starts at the top: bring back the picture you were on
   const picture = activeView() === "visualize" && !panelIsVisual() ? pictureOf(byId(selected)) : null;
-  if (showPending && Date.now() < showPending.until) postShow(showPending.label); else if (picture) postShow(picture);
+  if (showPending && Date.now() < showPending.until) postShow(showPending.label); else if (picture) postShow(picture); else jumps = 0;
   showPending = null;
 });
 // ---- the full-screen picture: pinch, drag and double-tap move the image only ----

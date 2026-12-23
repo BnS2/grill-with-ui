@@ -126,14 +126,17 @@ picture; switching back returns to the same question, also when several share th
 panel then reads **Commenting for Q3**, and the box offers the question's own two
 buttons: **Stage answer**, or **Add to discussion** (a message in that question's discussion). A comment on a picture shows on every
 question that uses it, with where it was typed; one typed under a board, inside the visual, can be
-staged as the answer from there too.
+staged as the answer from there too, or with **Stage answer** on the added comment itself. That moves
+the comment, so it is sent once. **Undo** on the board makes the answer a comment again, and typed words
+that another board comment replaces as the answer are kept, as a comment or back in the answer box.
 
 On a screen at least 1100 px wide the visual view is
 **Side by side** by default: the visual on the left, the current question's card and the right
 panel on the right, whose buttons switch it between feedback on the whole visual and the
 question's comments. **Side by side** in the header is a setting, not a view: it shows pressed while the
 setting is on, in either view, and pressing it turns the card beside the visual off or on
-without switching views. Narrower screens show the visual alone and hide the button. Once a
+without switching views. The right side follows the board you comment on or scroll to and opens
+its question, unless you are typing on the right. Narrower screens show the visual alone and hide the button. Once a
 visual exists, the header button (on a phone, a button in the sticky footer, in reach at any
 scroll position) names the view it switches to, **Visual · v2** or **Questions** (on a phone, the
 question it returns to, such as **Question Q9**), and the **V**
@@ -317,13 +320,23 @@ phone it opens the photo picker). The page scales large images to 2000 px, uploa
 `[image: attachments/<name>]` into the text. The file is kept in the session's `attachments/`
 folder, where the agent opens it, and the page shows the marker as a picture.
 
-The visual may post six messages to the page, and the page accepts them only from its own
+Every text box grows with what you type, up to a limit, and then scrolls, in browsers that support
+CSS `field-sizing: content`; in others it keeps a fixed height and a resize handle. On a desktop **Add image**
+and the box's action sit to its right, level with its top; where that would squeeze the text (a
+narrow panel, or a picture comment with its two actions) they share one row directly below it.
+Attached images show under both.
+
+The visual may post nine messages to the page, and the page accepts them only from its own
 visual frame: `{type: "grill-open-question", id}` opens the question with that id (an unknown id is
 ignored) on its card, outlined for a moment, beside the visual when side by side and otherwise in
-the questions view; `{type: "grill-key", key}` runs the page's one-letter shortcut for a key pressed inside the
+the questions view; `{type: "grill-board", label, by, n}` says which board the user is commenting on (`by` is
+`"comment"`) or has scrolled to (`"scroll"`, once the scroll settles), and side by side the page opens that
+figure's question on the right, unless the user is typing there (`n` is the number from the last
+`grill-show` the visual received, 0 before any, so a scroll from before a jump is not followed); `{type: "grill-key", key}` runs the page's one-letter shortcut for a key pressed inside the
 visual, whose keys never reach the page (`v`, `s`, `f`, `d`, `t`, `l` or `m`; any other key, or any
 key while an image or clip is full screen, is ignored); `{type: "grill-feedback", text}` stages a visual feedback note,
-`{type: "grill-unstage", text}` removes one staged note, `{type: "grill-attach", id, data}`
+`{type: "grill-unstage", text}` removes one staged note, `{type: "grill-stage-answer", text}` makes one the
+answer to its figure's question, `{type: "grill-unstage-answer", id, text}` turns that answer back into a note, `{type: "grill-attach", id, data}`
 uploads a `data:image/…` URL and answers `{type: "grill-attached", id, ref}` (or `error`),
 and `{type: "grill-zoom", src, label, kind, at, of, time}`
 shows a `data:image/png|jpeg|webp` image full screen, or a `data:video/mp4|webm` clip when `kind` is
@@ -346,10 +359,13 @@ bar button focused), the time, and a track with a tick per
 action that seeks on click or drag (a tick plays from its moment).
 The view also draws a ring or drag arrow with its label over the picture around each moment, and has a Heatmap button that shows
 every action's place at once and stays on across clips. Up to 500 actions are read; bad entries are dropped. A note is never sent until the user
-presses Send, and feedback is refused once the grill is finished. Back the other way, the page posts `{type: "grill-show", label}` when a question's **Look at**
+presses Send, and feedback is refused once the grill is finished. Back the other way, the page posts `{type: "grill-show", label, n}` when a question's **Look at**
 button opens the visual, so a visual can scroll to and highlight the figure with that label, and the page
-posts `{type: "grill-staged", notes, locked, figures}` to the frame when it loads and whenever the staged
-notes, the finished state or the way back changes; `figures` lists `{label, id}`, the question to go back
+posts `{type: "grill-staged", notes, locked, figures, answers, answerable, desktop}` (`answers`: the staged answers
+made on a figure, as `{label, id, text}`; `answerable`: the figure labels whose question can take an answer now) to the
+frame when it loads and whenever the staged
+notes, the finished state, the way back or the layout changes; `desktop` is false in the phone layout, which a
+visual cannot tell from its own width; `figures` lists `{label, id}`, the question to go back
 to from each figure label (the current one if it names the figure, else the one it was opened from, else the
 first), so a visual can offer it. The page also sends `grill-show` when the switch opens a question's
 picture and after a reload. While an image is full screen, the left and right arrow keys, the Previous and Next buttons and a swipe
@@ -369,6 +385,8 @@ PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/subage
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/listener.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/view-switch.e2e.mjs
 PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/mobile-layout.e2e.mjs
+PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/desktop-composer.e2e.mjs
+PLAYWRIGHT_PKG=/path/to/node_modules/@playwright/test/index.mjs node test/board-follow.e2e.mjs
 ```
 
 The page check needs Playwright with Chromium; point `PLAYWRIGHT_PKG` at an existing install
@@ -383,6 +401,9 @@ The mobile-layout check runs at 390x844, 360x780 and 1280 wide and covers the pa
 place, the visual and tall images fitting the screen, the two views staying in step, comments on a
 picture, rating reasons, the list icon, Picture coming, full-screen gestures and buttons, and the
 Finish summary. It is Chromium's phone emulation, not iPhone Safari.
+The desktop-composer check covers the layout and growth of every desktop text box. The board-follow
+check covers the question side following the board, typing never moving to another question, and
+staging an added board comment as the answer.
 The manual-visual check covers explicit regeneration and sandbox isolation both in the
 iframe and in a separate tab. The focused toggle check covers both drawing modes, the
 choice at Send time, and per-grill persistence. The listener check starts a `serve --detach`
