@@ -872,6 +872,18 @@ function stageKeys(q, keys) {
   const sorted = keys.slice().sort((a, b) => order.indexOf(a) - order.indexOf(b));
   stageAnswer(q.id, { kind: sameKeys(sorted, recKeys(q)) ? "accept" : "option", options: sorted });
 }
+// Clicking an option of a single-answer question stages it; clicking the staged one again unstages it, like
+// "clear". A double click counts once, and the click that ends a drag over its text, to select it, never unstages.
+let lastPick = { key: "", at: 0 }, pressed = { x: 0, y: 0 };
+document.addEventListener("pointerdown", (e) => { pressed = { x: e.clientX, y: e.clientY }; }, true);
+function pickOption(q, k, e) {
+  const at = e.timeStamp, dragged = Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 4 && !getSelection().isCollapsed;
+  const key = `${q.id} ${k}`, twice = lastPick.key === key && at - lastPick.at < 500;
+  lastPick = { key, at };
+  if (twice) return;
+  if (keysOf((local.staged[q.id] || {}).answer).includes(k)) { if (!dragged) clearStaged(q.id); return; }
+  stageAnswer(q.id, { kind: k === (q.rec || {}).option ? "accept" : "option", option: k });
+}
 const clearDraft = (id) => { if (local.drafts[id]) { delete local.drafts[id].thread; delete local.drafts[id].figure; } };
 const pushNote = (id, text, figure) => { const s = st(id); (s.thread = s.thread || []).push(figure ? { text, figure } : text); };
 function stageThread(id, text, figure) { if (uploading) return; pushNote(id, text, figure); clearDraft(id); commit(); }
@@ -1438,7 +1450,7 @@ function renderMain() {
   main.querySelectorAll("[data-go]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); if (byId(a.dataset.go)) { selected = a.dataset.go; render(); followPicture(); } }));
   main.querySelectorAll("[data-fig]").forEach((b) => (b.onclick = () => showFigure(b.dataset.fig)));
   if (lk) return;
-  if (!coming) main.querySelectorAll(".opt:not(.text-answer)").forEach((o) => (o.onclick = (e) => { if (e.target.closest("a, .chip[data-why]")) return; if (isMulti(q)) toggleOption(q, o.dataset.opt); else stageAnswer(q.id, { kind: o.dataset.opt === rec.option ? "accept" : "option", option: o.dataset.opt }); }));
+  if (!coming) main.querySelectorAll(".opt:not(.text-answer)").forEach((o) => (o.onclick = (e) => { if (e.target.closest("a, .chip[data-why]")) return; if (isMulti(q)) toggleOption(q, o.dataset.opt); else pickOption(q, o.dataset.opt, e); }));
   const ar = $("accept-rec"); if (ar) ar.onclick = (e) => { e.preventDefault(); stageKeys(q, recKeys(q)); };
   const ex = $("explore"); if (ex) ex.onclick = () => explore(q.id);
   if (!coming) $("stage-text").onclick = () => { if (uploading) return; const t = $("free").value.trim(); if (t) { (local.drafts[q.id] = local.drafts[q.id] || {}).free = ""; stageAnswer(q.id, { kind: "text", text: t }); } };
