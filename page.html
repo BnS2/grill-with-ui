@@ -902,9 +902,11 @@ function measureChrome() {
   root.setProperty("--foot", document.querySelector("footer").offsetHeight + "px");
 }
 // Runs after a view change or an explicit jump. A view comes back where it was left; the first
-// time, the visual sits just under the header and the questions start at the top.
+// time, the visual sits just under the header and the questions start at the top. On a phone, a reader who
+// scrolled between the page's first render and its first settle stays there: nothing else has moved it yet.
+let settledOnce = false;
 function settleView() {
-  const to = jump; jump = null; settling = false;
+  const to = jump, first = !settledOnce; jump = null; settling = false; settledOnce = true;
   const main = $("main");
   if (!narrow()) {
     if (!main.offsetParent) return;
@@ -915,6 +917,7 @@ function settleView() {
   const head = headH, visualTop = $("visual").offsetTop - head;
   if (to === "visual") return scrollTo(0, visualTop);
   if (to === "question") return scrollTo(0, Math.max(0, main.offsetTop - head));
+  if (first && scrollY) return;
   const saved = viewScroll[activeView()];
   scrollTo(0, typeof saved === "number" ? saved : activeView() === "visualize" ? visualTop : 0);
 }

@@ -75,6 +75,37 @@ try {
     writeFileSync(join(session, "state.json"), JSON.stringify(st));
     patch({ questions: [question("q1", { figures: ["B1 · List", "B3 · Shared"] }), question("q2", { figures: ["B2 · Card"] }), question("q3", { figures: ["B3 · Shared"] }), question("q4"), question("q5"), question("q6")],
       visual: { kind: "prototype", version: 1, note: "a version note long enough to stretch the strip far past the edge of any phone screen if nothing stops it ".repeat(3), thread: [] } });
+    // ---- a scroll made before the page first settles ----
+    // early runs right after the first render, in the microtask before the frame that settles the view.
+    if (phone) {
+      const cold = async (early, view = "questions") => {
+        const c = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }), p = await c.newPage();
+        if (view !== "questions") { await p.goto(url); await p.locator(".card").waitFor(); await p.evaluate((v) => { local.view = v; save(); }, view); }
+        await p.addInitScript(`if (window === top) new MutationObserver((_, o) => { if (!document.querySelector("main .card")) return; o.disconnect(); window.early = [settled(), (${early})(), scrollY]; }).observe(document, { childList: true, subtree: true }); function settled() { return document.documentElement.style.getPropertyValue("--head") !== "" && !settling; }`);
+        await p.goto(url); await p.waitForFunction(() => window.early); await p.waitForTimeout(200);
+        return { p, was: await p.evaluate(() => window.early), y: () => p.evaluate(() => Math.round(scrollY)), visualTop: () => p.evaluate(() => Math.max(0, $("visual").offsetTop - headH)), done: () => c.close() };
+      };
+      const scroll = "() => { scrollTo(0, 420); }";
+      let t = await cold(scroll);
+      check(`${at} a scroll made before the page first settles is kept`, !t.was[0] && t.was[2] === 420 && (await t.y()) === 420, JSON.stringify([t.was, await t.y()]));
+      const opt = () => t.p.locator('.opt[data-opt="B"]').evaluate((el) => el.getBoundingClientRect().top), before = await opt();
+      patch({ note: "A note that lands after an early scroll, long enough to take two lines on a phone screen." });
+      await t.p.locator("nav .note").waitFor({ state: "attached" }); await t.p.waitForTimeout(200);
+      check(`${at} and an agent update after it leaves the page where it is`, Math.abs((await opt()) - before) <= 1, `${before} → ${await opt()}`);
+      const left = await t.y();
+      await t.p.locator("#view-switch").tap(); await t.p.waitForTimeout(200);
+      check(`${at} a view change after it still goes to the visual`, await t.p.evaluate(() => activeView()) === "visualize" && (await t.y()) === await t.visualTop(), `${await t.y()} vs ${await t.visualTop()}`);
+      await t.p.locator("#view-switch").tap(); await t.p.waitForTimeout(200);
+      check(`${at} and back to where the questions were left`, Math.abs((await t.y()) - left) <= 1, `${left} → ${await t.y()}`);
+      await t.done();
+      patch({ note: null });
+      t = await cold("() => {}"); check(`${at} a page nobody scrolled opens at its top`, !t.was[0] && (await t.y()) === 0); await t.done();
+      t = await cold("() => {}", "visualize"); check(`${at} a page left on the visual opens on it`, !t.was[0] && await t.p.evaluate(() => activeView()) === "visualize" && (await t.y()) === await t.visualTop(), `${await t.y()} vs ${await t.visualTop()}`); await t.done();
+      t = await cold('() => { scrollTo(0, 420); showFigure("B1 · List"); }'); check(`${at} Look at pressed that early still opens the visual in place`, !t.was[0] && await t.p.evaluate(() => activeView()) === "visualize" && (await t.y()) === await t.visualTop(), `${await t.y()} vs ${await t.visualTop()}`); await t.done();
+      t = await cold('() => { scrollTo(0, 420); local.view = "visualize"; commit(); }'); check(`${at} so does a view change made that early`, !t.was[0] && await t.p.evaluate(() => activeView()) === "visualize" && (await t.y()) === await t.visualTop(), `${await t.y()} vs ${await t.visualTop()}`); await t.done();
+      t = await cold('() => { scrollTo(0, 420); openQuestion("q2"); }'); check(`${at} and a question opened that early starts at its top`, !t.was[0] && Math.abs((await t.p.evaluate(() => $("main").getBoundingClientRect().top - headH))) <= 1, String(await t.y())); await t.done();
+    }
+
     const ctx = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 });
     const page = await ctx.newPage(); const errors = []; page.on("pageerror", (e) => errors.push(String(e)));
     const shot = async (name) => { if (evidence) await page.screenshot({ path: join(evidence, `${width}x${height}-${name}.png`) }); };
