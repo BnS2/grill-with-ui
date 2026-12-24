@@ -106,6 +106,57 @@ try {
       t = await cold('() => { scrollTo(0, 420); openQuestion("q2"); }'); check(`${at} and a question opened that early starts at its top`, !t.was[0] && Math.abs((await t.p.evaluate(() => $("main").getBoundingClientRect().top - headH))) <= 1, String(await t.y())); await t.done();
     }
 
+    // ---- tapping the staged option again unstages it ----
+    {
+      const c = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 }), p = await c.newPage();
+      const opt = (k) => p.locator(`.opt[data-opt="${k}"]`);
+      // past the double-tap window, as a second, meant tap is
+      const tap = async (l) => { await p.waitForTimeout(600); await (phone ? l.tap() : l.click()); };
+      const go = async (id) => { await p.evaluate((q) => openQuestion(q), id); await p.waitForFunction(() => !settling); }; // opening scrolls to the question's top a frame later
+      const staged = () => p.evaluate(() => local.staged[selected]?.answer?.option || null);
+      const top = (k) => opt(k).evaluate((el) => el.getBoundingClientRect().top);
+      const snap = async (name) => { if (evidence) await p.screenshot({ path: join(evidence, `${width}x${height}-${name}.png`) }); };
+      await p.goto(url); await p.locator(".card").waitFor(); await go("q4");
+      await p.locator("#free").fill("half an answer"); await p.locator("#thread-in").fill("half a comment");
+      await opt("B").evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await tap(opt("B")); check(`${at} a tap stages an option`, await staged() === "B" && await p.locator(".opt.staged").count() === 1);
+      await p.waitForTimeout(200); await snap("tap-staged");
+      const before = await top("B"), y = await p.evaluate(() => scrollY);
+      await tap(opt("B")); await p.waitForTimeout(200); await snap("tap-unstaged");
+      check(`${at} tapping the staged option again unstages it, as clear does`, await staged() === null && await p.locator(".opt.staged, .staged-line, .card.picked").count() === 0 && await p.locator("#send").textContent() === "Send 1 to Agent", `${await staged()} ${await p.locator("#send").textContent()}`);
+      check(`${at} and the page keeps its place`, (!phone || y > 0) && Math.abs((await top("B")) - before) <= 1 && await p.evaluate(() => scrollY) === y, `${before} → ${await top("B")}, scroll ${y} → ${await p.evaluate(() => scrollY)}`);
+      check(`${at} typed text stays in both boxes`, await p.locator("#free").inputValue() === "half an answer" && await p.locator("#thread-in").inputValue() === "half a comment");
+      await tap(opt("A")); check(`${at} the recommended option stages again`, await p.evaluate(() => local.staged.q4.answer.kind) === "accept");
+      await tap(opt("B")); check(`${at} another option switches to it`, await staged() === "B");
+      await tap(opt("A")); await tap(opt("A")); check(`${at} the recommended option unstages too`, await staged() === null);
+      const twice = async (l) => { await p.waitForTimeout(600); if (!phone) return l.dblclick(); const b = await l.boundingBox(), x = b.x + 40, yy = b.y + b.height / 2; await p.touchscreen.tap(x, yy); await p.waitForTimeout(120); await p.touchscreen.tap(x, yy); };
+      await twice(opt("B")); check(`${at} a quick double tap stages once`, await staged() === "B", String(await staged()));
+      await twice(opt("B")); check(`${at} a quick double tap on the staged option unstages once`, await staged() === null, String(await staged()));
+      await tap(opt("A")); await tap(opt("A").locator(".chip[data-why]").first()); check(`${at} a rating chip in the staged option leaves it staged`, await staged() === "A");
+      await tap(p.locator("#clear-staged")); check(`${at} the clear link still works`, await staged() === null);
+      if (!phone) {
+        await tap(opt("B")); await p.waitForTimeout(600);
+        const words = await opt("B").evaluate((el) => { const g = document.createRange(); g.selectNodeContents(el.children[1]); const b = g.getClientRects()[0]; return { x: b.left, y: b.top + b.height / 2, w: b.width }; });
+        await p.mouse.move(words.x + 2, words.y); await p.mouse.down(); await p.mouse.move(words.x + words.w - 4, words.y, { steps: 4 }); await p.mouse.up();
+        check(`${at} selecting text in the staged option leaves it staged`, await p.evaluate(() => getSelection().toString().length > 3) && await staged() === "B", await p.evaluate(() => getSelection().toString()));
+        await tap(opt("B")); check(`${at} and a plain click after that unstages it`, await staged() === null);
+      }
+      // over an answer the agent has recorded
+      patch({ questions: [{ id: "q5", status: "answered", answer: { kind: "accept", option: "A" } }] });
+      await p.waitForFunction(() => byId("q5").status === "answered"); await go("q5");
+      const chosen = () => p.locator('.opt.chosen[data-opt="A"]').count();
+      await tap(opt("B")); await tap(opt("B")); check(`${at} unstaging a change keeps the sent answer`, await staged() === null && await chosen() === 1);
+      await tap(opt("A")); check(`${at} tapping the sent answer stages it, as before`, await staged() === "A" && await chosen() === 1);
+      await tap(opt("A")); check(`${at} and tapping it again only drops the staging`, await staged() === null && await chosen() === 1);
+      // over an answer still on its way
+      await go("q4"); await tap(opt("B")); await p.locator("#send").click();
+      await p.locator('.opt.pending[data-opt="B"]').waitFor();
+      await tap(opt("B")); check(`${at} tapping a sending answer stages it, as before`, await staged() === "B");
+      await tap(opt("B")); check(`${at} and tapping it again leaves the sending answer alone`, await staged() === null && await p.locator('.opt.pending[data-opt="B"]').count() === 1);
+      patch({ agent: { status: "waiting", handled: events().length }, questions: [{ id: "q5", status: "open", answer: null }] });
+      await c.close();
+    }
+
     const ctx = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 });
     const page = await ctx.newPage(); const errors = []; page.on("pageerror", (e) => errors.push(String(e)));
     const shot = async (name) => { if (evidence) await page.screenshot({ path: join(evidence, `${width}x${height}-${name}.png`) }); };

@@ -75,7 +75,8 @@ In any project:
 
 The agent opens the page in your browser and prints its URL too, in case no browser
 could be opened (a headless or remote machine). Answer by clicking an option (the recommended one is
-outlined) or writing free text. A card marked "Pick one or more" takes any number of
+outlined) or writing free text. Click the staged option again to unstage it, the same as **clear**
+below the options; an answer you already sent stays. A card marked "Pick one or more" takes any number of
 options, and each click toggles one. Start a discussion in the right-hand panel; use **Defer** and **Reopen** on a card when
 you want to. Staged actions and typed drafts survive a reload. **Send N to Agent** (⌘↩)
 ships staged actions together with text left in any question's discussion or the visual
@@ -399,7 +400,7 @@ keycaps, keys forwarded from the visual as `grill-key`, a visual's way back to a
 T and M acting only when their control is on screen, and the questions view keeping its scroll position.
 The mobile-layout check runs at 390x844, 360x780 and 1280 wide and covers the page keeping its
 place, the visual and tall images fitting the screen, the two views staying in step, comments on a
-picture, rating reasons, the list icon, Picture coming, full-screen gestures and buttons, and the
+picture, rating reasons, unstaging an option by tapping it again, the list icon, Picture coming, full-screen gestures and buttons, and the
 Finish summary. It is Chromium's phone emulation, not iPhone Safari.
 The desktop-composer check covers the layout and growth of every desktop text box. The board-follow
 check covers the question side following the board, typing never moving to another question, and
