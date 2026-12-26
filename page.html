@@ -531,10 +531,64 @@
   #zoom-acts button.change { color: #a1a1aa; } #zoom-acts button.change .th { opacity: .8; }
   #zoom-heat[hidden] { display: none; }
   #zoom .bar #zoom-heat[aria-pressed="true"] { background: #fff; color: #000; border-color: #fff; }
+  /* Annotation toolbar (Triangle 3e v1): View / Pin / Circle / Draw / Undo / Show + notes */
+  #zoom-annot { flex: none; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; padding: 6px 14px; border-bottom: 1px solid #27272a; background: #09090b; position: relative; z-index: 3; }
+  #zoom-annot button { background: #27272a; color: #e4e4e7; border: 1px solid #52525b; border-radius: 6px; padding: 4px 10px; min-height: 30px; font: 500 13px var(--sans); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+  #zoom-annot button:hover:not(:disabled) { background: #3f3f46; }
+  #zoom-annot button[aria-pressed="true"] { background: #38bdf8; color: #09090b; border-color: #38bdf8; font-weight: 600; }
+  #zoom-annot button:disabled { opacity: .4; cursor: default; }
+  #zoom-annot .sep { width: 1px; height: 20px; background: #3f3f46; margin: 0 2px; }
+  #zoom-annot .eye { width: 15px; height: 15px; }
+  #zoom-show-wrap { position: relative; display: inline-flex; }
+  #zoom-show-pop { position: absolute; top: calc(100% + 6px); right: 0; min-width: 170px; background: #18181b; border: 1px solid #52525b; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.5); z-index: 10; color: #e4e4e7; font: 13px var(--sans); }
+  #zoom-show-pop[hidden] { display: none; }
+  #zoom-show-pop label { display: flex; align-items: center; gap: 8px; cursor: pointer; white-space: nowrap; }
+  #zoom-show-pop .swatch { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  #zoom-show-pop .swatch.owner { background: #38bdf8; }
+  #zoom-show-pop .swatch.agent { background: #fbbf24; }
+  #zoom[data-tool="pin"] .pane, #zoom[data-tool="circle"] .pane, #zoom[data-tool="draw"] .pane,
+  #zoom[data-tool="pin"] #zoom-img, #zoom[data-tool="circle"] #zoom-img, #zoom[data-tool="draw"] #zoom-img,
+  #zoom[data-tool="pin"] #zoom-video, #zoom[data-tool="circle"] #zoom-video, #zoom[data-tool="draw"] #zoom-video { cursor: crosshair; }
+  #zoom[data-tool="pin"] .pane, #zoom[data-tool="circle"] .pane, #zoom[data-tool="draw"] .pane { touch-action: none; }
+  #zoom-mark .annot-pin-label { font: 700 12px var(--sans); fill: #09090b; stroke: none; text-anchor: middle; dominant-baseline: central; }
+  #zoom-note-pop { position: absolute; z-index: 9; width: min(300px, calc(100vw - 24px)); background: #18181b; border: 1px solid #52525b; border-radius: 10px; padding: 10px; box-shadow: 0 10px 28px rgba(0,0,0,.6); color: #f4f4f5; font: 13px var(--sans); display: flex; flex-direction: column; gap: 8px; }
+  #zoom-note-pop[hidden] { display: none; }
+  #zoom-note-pop .head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: 13px; color: #38bdf8; }
+  #zoom-note-pop .head span.t { color: #a1a1aa; font-weight: 400; font-variant-numeric: tabular-nums; font-size: 12px; }
+  #zoom-note-pop textarea { width: 100%; box-sizing: border-box; min-height: 58px; resize: vertical; background: #09090b; color: #f4f4f5; border: 1px solid #52525b; border-radius: 6px; padding: 6px 8px; font: 13px/1.35 var(--sans); }
+  #zoom-note-pop textarea:focus { outline: 2px solid #38bdf8; outline-offset: 0; border-color: #38bdf8; }
+  #zoom-note-pop .att-preview { display: flex; align-items: center; gap: 8px; }
+  #zoom-note-pop .att-preview[hidden] { display: none; }
+  #zoom-note-pop .att-preview img { max-width: 72px; max-height: 54px; border-radius: 4px; border: 1px solid #3f3f46; object-fit: cover; }
+  #zoom-note-pop .att-preview button { min-height: 24px; padding: 2px 7px; font-size: 12px; }
+  #zoom-note-pop .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  #zoom-note-pop .row .btns { display: inline-flex; gap: 6px; }
+  #zoom-note-pop button { background: #27272a; color: #e4e4e7; border: 1px solid #52525b; border-radius: 6px; padding: 4px 10px; min-height: 28px; font: 500 12px var(--sans); cursor: pointer; }
+  #zoom-note-pop button.save { background: #38bdf8; color: #09090b; border-color: #38bdf8; font-weight: 600; }
+  #zoom-note-pop button.del { color: #fca5a5; border-color: #7f1d1d; }
+  #zoom-note-pop .hint { font-size: 11px; color: #a1a1aa; }
+  #zoom-notes { width: 280px; flex: none; overflow-y: auto; padding: 8px; border-left: 1px solid #27272a; background: #09090b; color: #e4e4e7; font: 13px/1.35 var(--sans); display: flex; flex-direction: column; gap: 6px; }
+  #zoom-notes[hidden] { display: none; }
+  #zoom-notes h3 { margin: 2px 4px 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #a1a1aa; }
+  #zoom-notes .empty { color: #71717a; font-size: 12px; padding: 6px 4px; }
+  #zoom-notes .note-item { background: #18181b; border: 1px solid #27272a; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; gap: 5px; cursor: pointer; }
+  #zoom-notes .note-item:hover { border-color: #52525b; }
+  #zoom-notes .note-item .nh { display: flex; align-items: center; gap: 6px; }
+  #zoom-notes .note-item .badge { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font: 700 11px var(--sans); color: #09090b; flex: none; }
+  #zoom-notes .note-item .badge.owner { background: #38bdf8; }
+  #zoom-notes .note-item .badge.agent { background: #fbbf24; }
+  #zoom-notes .note-item .meta { flex: 1; min-width: 0; font-size: 11px; color: #a1a1aa; font-variant-numeric: tabular-nums; }
+  #zoom-notes .note-item .nt { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; color: #f4f4f5; }
+  #zoom-notes .note-item .nt.empty { color: #71717a; font-style: italic; padding: 0; }
+  #zoom-notes .note-item .thumb-wrap { display: flex; align-items: center; gap: 6px; }
+  #zoom-notes .note-item .thumb-wrap img { max-width: 84px; max-height: 60px; border-radius: 4px; border: 1px solid #3f3f46; object-fit: cover; }
+  #zoom-notes .note-item button.rm { background: none; border: 1px solid #3f3f46; color: #a1a1aa; border-radius: 4px; padding: 1px 6px; min-height: 22px; font-size: 11px; cursor: pointer; }
+  #zoom-notes .note-item button.rm:hover { color: #fca5a5; border-color: #7f1d1d; }
   /* Close keeps its corner whatever else the bar holds: clip controls wrap to a row below it */
   @media (max-width: 760px) { #zoom .bar { flex-wrap: wrap; gap: 8px 10px; } #zoom-hint { display: none; } #zoom-speed, #zoom-heat { order: 3; } #zoom-close { min-height: 44px; } #zoom .tools { flex-wrap: nowrap; } #zoom .tools button { flex: 1; min-width: 0; }
-    #zoom-body { flex-direction: column; } #zoom-acts { width: auto; max-height: 35vh; border-left: 0; border-top: 1px solid #27272a; } }
-  @media (min-width: 761px) and (max-width: 1100px) { #zoom-acts { width: 260px; } }
+    #zoom-body { flex-direction: column; } #zoom-acts { width: auto; max-height: 35vh; border-left: 0; border-top: 1px solid #27272a; } #zoom-notes { width: auto; max-height: 30vh; border-left: 0; border-top: 1px solid #27272a; }
+    #zoom-annot { padding: 6px 8px; gap: 4px; } #zoom-annot button { padding: 4px 8px; min-height: 34px; font-size: 12px; } }
+  @media (min-width: 761px) and (max-width: 1100px) { #zoom-acts { width: 260px; } #zoom-notes { width: 240px; } }
 </style>
 </head>
 <body>
@@ -572,7 +626,7 @@
 <nav id="nav"><div class="empty">Connecting…</div></nav>
 <button id="agent-note" type="button" aria-expanded="false" hidden><span></span></button>
 <main id="main"></main>
-<div id="zoom" hidden role="dialog" aria-modal="true" aria-label="Full-screen view"><div class="bar"><b id="zoom-label"></b><span id="zoom-pos"></span><span id="zoom-hint"></span><span id="zoom-speed" role="group" aria-label="Playback speed" hidden><button type="button" data-rate="0.1">0.1×</button><button type="button" data-rate="0.25">0.25×</button><button type="button" data-rate="0.5">0.5×</button><button type="button" data-rate="1">1×</button></span><button type="button" id="zoom-heat" aria-pressed="false" hidden>Heatmap</button><button type="button" id="zoom-close" aria-keyshortcuts="Escape">Close<kbd aria-hidden="true">esc</kbd></button></div><div id="zoom-body"><div id="zoom-main"><div class="pane"><img id="zoom-img" alt="" draggable="false"><video id="zoom-video" controls playsinline hidden></video><svg id="zoom-mark" aria-hidden="true"></svg><div id="zoom-strip" hidden><button type="button" id="zoom-play" aria-label="Play" aria-keyshortcuts="Space"></button><span id="zoom-time">0:00.0 / 0:00.0</span><div id="zoom-track" role="slider" tabindex="0" aria-label="Clip position" aria-valuemin="0"><div class="track"></div><div class="head"></div></div></div></div></div><div id="zoom-acts" role="group" aria-label="Actions in this clip" hidden></div></div><div class="bar tools"><button type="button" id="zoom-prev">Previous</button><button type="button" id="zoom-reset">Zoom in</button><button type="button" id="zoom-next">Next</button></div></div>
+<div id="zoom" hidden role="dialog" aria-modal="true" aria-label="Full-screen view" data-tool="view"><div class="bar"><b id="zoom-label"></b><span id="zoom-pos"></span><span id="zoom-hint"></span><span id="zoom-speed" role="group" aria-label="Playback speed" hidden><button type="button" data-rate="0.1">0.1×</button><button type="button" data-rate="0.25">0.25×</button><button type="button" data-rate="0.5">0.5×</button><button type="button" data-rate="1">1×</button></span><button type="button" id="zoom-heat" aria-pressed="false" hidden>Heatmap</button><button type="button" id="zoom-close" aria-keyshortcuts="Escape">Close<kbd aria-hidden="true">esc</kbd></button></div><div id="zoom-annot" role="toolbar" aria-label="Annotation tools"><button type="button" data-tool="view" aria-pressed="true">View</button><button type="button" data-tool="pin" aria-pressed="false">Pin</button><button type="button" data-tool="circle" aria-pressed="false">Circle</button><button type="button" data-tool="draw" aria-pressed="false">Draw</button><span class="sep" aria-hidden="true"></span><button type="button" id="zoom-undo" disabled>Undo</button><span id="zoom-show-wrap"><button type="button" id="zoom-show" aria-expanded="false" aria-controls="zoom-show-pop"><svg class="eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Show</button><div id="zoom-show-pop" hidden role="group" aria-label="Visible marks"><label><input type="checkbox" id="zoom-show-owner" data-author="owner" checked><span class="swatch owner" aria-hidden="true"></span>My comments</label><label><input type="checkbox" id="zoom-show-agent" data-author="agent" checked><span class="swatch agent" aria-hidden="true"></span>Agent marks</label></div></span><button type="button" id="zoom-notes-toggle" aria-pressed="false">Notes</button></div><div id="zoom-body"><div id="zoom-main"><div class="pane"><img id="zoom-img" alt="" draggable="false"><video id="zoom-video" controls playsinline hidden></video><svg id="zoom-mark" aria-hidden="true"></svg><div id="zoom-note-pop" hidden role="dialog" aria-label="Pin comment"><div class="head"><span id="zoom-note-title">Pin #1</span><span class="t" id="zoom-note-time"></span></div><textarea id="zoom-note-in" rows="2" placeholder="Add a note…"></textarea><div class="att-preview" id="zoom-note-att-preview" hidden><img id="zoom-note-att-img" alt="Reference attachment"><button type="button" id="zoom-note-att-rm">Remove</button></div><div class="row"><input type="file" id="zoom-note-file" accept="image/*" hidden><button type="button" id="zoom-note-att-btn">Attach image</button><span class="btns"><button type="button" class="del" id="zoom-note-del">Delete</button><button type="button" id="zoom-note-cancel">Cancel</button><button type="button" class="save" id="zoom-note-save">Save</button></span></div><span class="hint">Attached image is for your reference only (not sent to the agent).</span></div><div id="zoom-strip" hidden><button type="button" id="zoom-play" aria-label="Play" aria-keyshortcuts="Space"></button><span id="zoom-time">0:00.0 / 0:00.0</span><div id="zoom-track" role="slider" tabindex="0" aria-label="Clip position" aria-valuemin="0"><div class="track"></div><div class="head"></div></div></div></div></div><div id="zoom-notes" role="region" aria-label="Comments" hidden><h3>Comments</h3><div id="zoom-notes-list"></div></div><div id="zoom-acts" role="group" aria-label="Actions in this clip" hidden></div></div><div class="bar tools"><button type="button" id="zoom-prev">Previous</button><button type="button" id="zoom-reset">Zoom in</button><button type="button" id="zoom-next">Next</button></div></div>
 <div id="tip" role="tooltip" hidden></div>
 <section id="visual"><div id="visual-strip"></div><div id="visual-wait" hidden><span class="spin"></span>Drawing the first version…</div><iframe id="visual-frame" title="Visual" sandbox="allow-scripts"></iframe></section>
 <aside id="aside"></aside>
@@ -714,18 +768,18 @@ function refreshAttRow(ta) {
   const t = attRow(ta).querySelector(".thumbs");
   t.replaceChildren(...[...ta.value.matchAll(IMG_REF)].map((m) => { const i = document.createElement("img"); i.src = withToken("/" + m[1]); i.alt = "Attached image"; return i; }));
 }
-const enhance = () => document.querySelectorAll("textarea").forEach((ta) => { if (!ta._att) { attRow(ta); refreshAttRow(ta); } });
+const enhance = () => document.querySelectorAll("textarea").forEach((ta) => { if (!ta._att && ta.id !== "zoom-note-in") { attRow(ta); refreshAttRow(ta); } });
 new MutationObserver(enhance).observe(document.documentElement, { childList: true, subtree: true });
 document.addEventListener("input", (e) => { if (e.target.tagName === "TEXTAREA" && e.target._att) refreshAttRow(e.target); });
 document.addEventListener("paste", (e) => {
-  const ta = e.target; if (ta.tagName !== "TEXTAREA") return;
+  const ta = e.target; if (ta.tagName !== "TEXTAREA" || ta.id === "zoom-note-in") return;
   const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith("image/"));
   if (files.length) { e.preventDefault(); attachFiles(ta, files); }
 });
-document.addEventListener("dragover", (e) => { if (e.target.tagName === "TEXTAREA" && [...(e.dataTransfer?.types || [])].includes("Files")) { e.preventDefault(); e.target.classList.add("drop"); } });
+document.addEventListener("dragover", (e) => { if (e.target.tagName === "TEXTAREA" && e.target.id !== "zoom-note-in" && [...(e.dataTransfer?.types || [])].includes("Files")) { e.preventDefault(); e.target.classList.add("drop"); } });
 document.addEventListener("dragleave", (e) => { if (e.target.tagName === "TEXTAREA") e.target.classList.remove("drop"); });
 document.addEventListener("drop", (e) => {
-  if (e.target.tagName !== "TEXTAREA" || !e.dataTransfer?.files?.length) return;
+  if (e.target.tagName !== "TEXTAREA" || e.target.id === "zoom-note-in" || !e.dataTransfer?.files?.length) return;
   e.preventDefault(); e.target.classList.remove("drop"); attachFiles(e.target, e.dataTransfer.files);
 });
 
@@ -737,8 +791,8 @@ let lastOk = Date.now(), gone = false, intentOpen = false;
 let listener = null;
 let local = fresh();
 // split: on a wide screen the visual view shows the current question beside the visual (the default).
-function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true, split: true }; }
-function load() { local = fresh(); try { const v = localStorage.getItem(storeKey); if (v) local = Object.assign(fresh(), JSON.parse(v)); } catch {} }
+function fresh() { return { staged: {}, pending: [], drafts: {}, view: "questions", vfeedback: [], subagent: true, split: true, annotations: {}, annotShow: { owner: true, agent: true } }; }
+function load() { local = fresh(); try { const v = localStorage.getItem(storeKey); if (v) { local = Object.assign(fresh(), JSON.parse(v)); if (!local.annotations || typeof local.annotations !== "object") local.annotations = {}; if (!local.annotShow || typeof local.annotShow !== "object") local.annotShow = { owner: true, agent: true }; } } catch {} }
 function save() { try { localStorage.setItem(storeKey, JSON.stringify(local)); } catch {} }
 
 // ---- data helpers ----
@@ -1727,14 +1781,17 @@ addEventListener("message", (e) => {
       const v = $("zoom-video"), t = Number(d.time); v.src = d.src; v.setAttribute("aria-label", label); setRate(zoomRate);
       // an enlarged clip carries on from where it was paused on the board
       // (a property, not a listener, so a clip left before its metadata loaded cannot seek the next one)
-      v.onloadedmetadata = t > 0 && Number.isFinite(t) ? () => { v.currentTime = Math.min(t, v.duration || t); } : null;
+      v.onloadedmetadata = () => { if (t > 0 && Number.isFinite(t)) v.currentTime = Math.min(t, v.duration || t); annotRender(); };
     }
-    else { $("zoom-img").src = d.src; $("zoom-img").alt = label; }
+    else { $("zoom-img").onload = () => { zoomSet(zs, zx, zy); annotRender(); }; $("zoom-img").src = d.src; $("zoom-img").alt = label; }
     zoomActions(video ? cleanActions(d.actions) : []);
     $("zoom-label").textContent = label;
     // "3 / 8": where this item sits among its board's stills and clips, so the ends are visible
     const at = Number(d.at), of = Number(d.of), group = Number.isInteger(at) && Number.isInteger(of) && of > 1 && at >= 1 && at <= of;
     zoomAt = group ? { at, of } : null;
+    zoomKey = label + (group ? "#" + at : "");
+    zoomAgentMarks = cleanMarks(d.annotations || d.marks);
+    annotSyncShow(); annotSyncUndo(); annotRenderNotes(); annotRender();
     $("zoom-prev").hidden = $("zoom-next").hidden = !group; $("zoom-prev").disabled = at <= 1; $("zoom-next").disabled = at >= of;
     $("zoom-reset").hidden = video; document.querySelector("#zoom .tools").hidden = video && !group; zoomSet(1, 0, 0);
     $("zoom-pos").textContent = group ? `${at} / ${of}` : "";
@@ -1768,6 +1825,7 @@ function zoomSet(s, x, y) {
   const on = zs > 1.01; if (!on) { zs = 1; zx = zy = 0; }
   $("zoom-img").style.transform = on ? `translate(${zx}px, ${zy}px) scale(${zs})` : "";
   $("zoom").classList.toggle("zoomed", on); $("zoom-reset").textContent = on ? "Reset zoom" : "Zoom in";
+  annotRender();
 }
 // zoom to s keeping the spot under a screen point where it is (the pane's centre without one)
 function zoomAbout(s, px, py) {
@@ -1784,9 +1842,9 @@ addEventListener("resize", () => { if (!$("zoom").hidden) zoomSet(zs, zx, zy); }
   const pts = new Map(); let start = null, lastTap = null;
   const EDGE = 24; // px at the screen's sides left to the phone's own back swipe
   // a clip's controls keep their own drags; the rest of it still swipes
-  const onControls = (e) => { const v = $("zoom-video"); return e.target.closest("#zoom-strip") || (!v.hidden && v.controls && e.clientY > v.getBoundingClientRect().bottom - 72); };
+  const onControls = (e) => { const v = $("zoom-video"); return e.target.closest("#zoom-strip, #zoom-note-pop") || (!v.hidden && v.controls && e.clientY > v.getBoundingClientRect().bottom - 72); };
   zoomPane.addEventListener("pointerdown", (e) => {
-    if (e.button || onControls(e)) return;
+    if (e.button || onControls(e) || zoomTool !== "view") return;
     const image = $("zoom-video").hidden;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (image) zoomPane.setPointerCapture(e.pointerId);
@@ -1847,7 +1905,7 @@ const setRate = (r) => { zoomRate = r; const v = $("zoom-video"); v.defaultPlayb
   for (const b of $("zoom-speed").querySelectorAll("button")) b.setAttribute("aria-pressed", String(Number(b.dataset.rate) === r)); };
 $("zoom-speed").onclick = (e) => { const r = Number(e.target.dataset && e.target.dataset.rate); if (r) setRate(r); };
 // a clip stops playing when the view closes or steps away from it
-const zoomClear = () => { const v = $("zoom-video"); v.pause(); v.removeAttribute("src"); v.load(); $("zoom-img").removeAttribute("src"); zoomActions([]); };
+const zoomClear = () => { const v = $("zoom-video"); v.pause(); v.removeAttribute("src"); v.load(); $("zoom-img").removeAttribute("src"); zoomActions([]); annotClosePop(); $("zoom-show-pop").hidden = true; $("zoom-show").setAttribute("aria-expanded", "false"); zoomAgentMarks = []; };
 // Action timeline. A clip may carry `actions` (sorted by t, seconds): what the agent did and where (x, y as
 // fractions of the video image), plus "change" points where the screen changed. Any entry may carry `thumb`, a
 // small frame (data: image URL) shown in its row. The list, the strip and the marker over the video show only
@@ -1939,22 +1997,25 @@ const zoomDraw = () => {
     g.append(svgEl("line", { x1, y1, x2, y2, stroke: "#fbbf24", "stroke-width": w, "stroke-linecap": "round" }),
       svgEl("circle", { cx: x1, cy: y1, r: w + 2, fill: "#fbbf24" }), svgEl("polygon", { points: `${x2},${y2} ${p(0.45)} ${p(-0.45)}`, fill: "#fbbf24" }));
     return g; };
-  const spots = zoomActs.filter((a) => a.x !== undefined && a.kind !== "change");
-  if (zoomHeat) for (const a of spots) {
-    if (a.kind === "drag" && a.x2 !== undefined) svg.append(arrow(a, "heat", 0.35, 3));
-    else { const [cx, cy] = px(a.x, a.y), g = svgEl("g", { class: "heat" }); g.append(svgEl("circle", { cx, cy, r: 14, fill: "#fbbf24", opacity: 0.35 })); svg.append(g); }
+  if (annotVisible("agent")) {
+    const spots = zoomActs.filter((a) => a.x !== undefined && a.kind !== "change");
+    if (zoomHeat) for (const a of spots) {
+      if (a.kind === "drag" && a.x2 !== undefined) svg.append(arrow(a, "heat", 0.35, 3));
+      else { const [cx, cy] = px(a.x, a.y), g = svgEl("g", { class: "heat" }); g.append(svgEl("circle", { cx, cy, r: 14, fill: "#fbbf24", opacity: 0.35 })); svg.append(g); }
+    }
+    for (const a of spots) {
+      if (t < a.t - 0.6 || t > a.t + 1.2) continue;
+      let g, lx, ly;
+      if (a.kind === "drag" && a.x2 !== undefined) { g = arrow(a, "live", 1, 3); [lx, ly] = px(a.x2, a.y2); }
+      else { const [cx, cy] = px(a.x, a.y); g = svgEl("g", { class: "live" }); [lx, ly] = [cx, cy];
+        g.append(svgEl("circle", { cx, cy, r: 18, fill: "none", stroke: "#fbbf24", "stroke-width": 3 }), svgEl("circle", { cx, cy, r: 3, fill: "#fbbf24" })); }
+      svg.append(g);
+      // the label sits up and right of the point, or flips left / down where it would leave the pane
+      if (a.label) { const tx = svgEl("text", { x: lx + 22, y: ly - 18 }); tx.textContent = a.label; g.append(tx);
+        const w = tx.getComputedTextLength(); if (lx + 22 + w > pr.width - 4) tx.setAttribute("x", Math.max(4, lx - 22 - w)); if (ly - 18 < 16) tx.setAttribute("y", ly + 32); }
+    }
   }
-  for (const a of spots) {
-    if (t < a.t - 0.6 || t > a.t + 1.2) continue;
-    let g, lx, ly;
-    if (a.kind === "drag" && a.x2 !== undefined) { g = arrow(a, "live", 1, 3); [lx, ly] = px(a.x2, a.y2); }
-    else { const [cx, cy] = px(a.x, a.y); g = svgEl("g", { class: "live" }); [lx, ly] = [cx, cy];
-      g.append(svgEl("circle", { cx, cy, r: 18, fill: "none", stroke: "#fbbf24", "stroke-width": 3 }), svgEl("circle", { cx, cy, r: 3, fill: "#fbbf24" })); }
-    svg.append(g);
-    // the label sits up and right of the point, or flips left / down where it would leave the pane
-    if (a.label) { const tx = svgEl("text", { x: lx + 22, y: ly - 18 }); tx.textContent = a.label; g.append(tx);
-      const w = tx.getComputedTextLength(); if (lx + 22 + w > pr.width - 4) tx.setAttribute("x", Math.max(4, lx - 22 - w)); if (ly - 18 < 16) tx.setAttribute("y", ly + 32); }
-  }
+  annotAppendSvg(svg, (fx, fy) => px(fx, fy), true);
 };
 $("zoom-heat").onclick = () => { zoomHeat = !zoomHeat; $("zoom-heat").setAttribute("aria-pressed", String(zoomHeat)); zoomDrawn = ""; };
 // the bar: play / pause (also a click on the clip, or Space); the track: click or drag to seek, a tick plays
@@ -1978,20 +2039,331 @@ $("zoom-heat").onclick = () => { zoomHeat = !zoomHeat; $("zoom-heat").setAttribu
     else if (e.key === "End" && v.duration > 0) { e.preventDefault(); v.currentTime = v.duration; }
   });
 }
+// ---- Zoom annotations (Triangle 3e v1): View / Pin / Circle / Draw / Undo / Show ----
+// Stored per item key in local.annotations (persisted via localStorage). `author` is open for
+// future workers ("owner" = sky blue, "agent" = amber, others = violet). Local image attachments
+// on pin comments are for owner reference only and are never included in agent prompt text.
+let zoomTool = "view", zoomKey = "", zoomAgentMarks = [], zoomDraft = null, zoomEditing = null;
+const zoomUndo = new Map();
+const annotColor = (author) => author === "owner" ? "#38bdf8" : author === "agent" ? "#fbbf24" : "#a78bfa";
+const annotVisible = (author) => { const sh = local.annotShow || { owner: true, agent: true }; return author === "owner" ? sh.owner !== false : author === "agent" ? sh.agent !== false : sh.other !== false; };
+const annotStore = () => (local.annotations && typeof local.annotations === "object" ? local.annotations : (local.annotations = {}));
+const annotList = (k = zoomKey) => (k && Array.isArray(annotStore()[k]) ? annotStore()[k] : []);
+const annotAll = () => [...zoomAgentMarks, ...annotList()];
+const annotClamp = (n) => Math.min(1, Math.max(0, Number.isFinite(n) ? n : 0));
+function cleanMarks(a) {
+  if (!Array.isArray(a)) return [];
+  const out = [];
+  for (const m of a.slice(0, 200)) {
+    if (!m || typeof m !== "object") continue;
+    const type = m.type === "circle" || m.type === "draw" ? m.type : "pin";
+    const o = { id: typeof m.id === "string" ? m.id.slice(0, 64) : "ag_" + out.length, type, author: typeof m.author === "string" && m.author ? m.author : "agent",
+      note: typeof m.note === "string" ? m.note.slice(0, 1000) : (typeof m.label === "string" ? m.label.slice(0, 1000) : "") };
+    if (typeof m.t === "number" && Number.isFinite(m.t) && m.t >= 0) o.t = m.t;
+    if (type === "draw" && Array.isArray(m.points)) {
+      o.points = m.points.slice(0, 500).filter((p) => Array.isArray(p) && p.length >= 2).map((p) => [annotClamp(Number(p[0])), annotClamp(Number(p[1]))]);
+      if (o.points.length < 2) continue;
+    } else {
+      if (typeof m.x !== "number" || typeof m.y !== "number") continue;
+      o.x = annotClamp(m.x); o.y = annotClamp(m.y);
+      if (type === "circle") { if (typeof m.x2 !== "number" || typeof m.y2 !== "number") continue; o.x2 = annotClamp(m.x2); o.y2 = annotClamp(m.y2); }
+      else o.n = Number.isInteger(m.n) && m.n > 0 ? m.n : out.filter((x) => x.type === "pin").length + 1;
+    }
+    out.push(o);
+  }
+  return out;
+}
+function annotPushUndo(k = zoomKey) {
+  if (!k) return;
+  const st = zoomUndo.get(k) || [];
+  st.push(JSON.stringify(annotList(k)));
+  if (st.length > 50) st.shift();
+  zoomUndo.set(k, st);
+  annotSyncUndo();
+}
+function annotSave(k, list) {
+  if (!k) return;
+  if (list.length) annotStore()[k] = list; else delete annotStore()[k];
+  save(); annotSyncUndo(); annotRenderNotes(); annotRender();
+}
+function annotSyncUndo() { const b = $("zoom-undo"); if (b) b.disabled = !zoomKey || !(zoomUndo.get(zoomKey) || []).length; }
+function annotSyncShow() {
+  const sh = local.annotShow || { owner: true, agent: true };
+  $("zoom-show-owner").checked = sh.owner !== false;
+  $("zoom-show-agent").checked = sh.agent !== false;
+}
+function annotSetTool(tool) {
+  zoomTool = tool === "pin" || tool === "circle" || tool === "draw" ? tool : "view";
+  $("zoom").dataset.tool = zoomTool;
+  for (const b of $("zoom-annot").querySelectorAll("button[data-tool]")) b.setAttribute("aria-pressed", String(b.dataset.tool === zoomTool));
+  if (zoomTool === "view") zoomDraft = null;
+}
+// Normalized 0..1 <-> pane pixel mapping for the letterboxed image (with zoom/pan) or video
+function annotBox() {
+  const pr = zoomPane.getBoundingClientRect();
+  if (!$("zoom-video").hidden) {
+    const v = $("zoom-video"), vr = v.getBoundingClientRect();
+    if (!v.videoWidth || !v.videoHeight || !vr.width) return null;
+    const sc = Math.min(vr.width / v.videoWidth, vr.height / v.videoHeight), dw = v.videoWidth * sc, dh = v.videoHeight * sc;
+    const ox = vr.left - pr.left + zoomPane.scrollLeft + (vr.width - dw) / 2, oy = vr.top - pr.top + zoomPane.scrollTop + (vr.height - dh) / 2;
+    return { ox, oy, dw, dh, video: true, pr };
+  }
+  const f = zoomFit(); if (!f.w || !f.h) return null;
+  const dw = f.w * zs, dh = f.h * zs;
+  const ox = pr.width / 2 + zx - dw / 2, oy = pr.height / 2 + zy - dh / 2;
+  return { ox, oy, dw, dh, video: false, pr };
+}
+const annotToNorm = (cx, cy, box) => [annotClamp((cx - box.pr.left - box.ox) / box.dw), annotClamp((cy - box.pr.top - box.oy) / box.dh)];
+function annotAppendSvg(svg, toPx, isVideo) {
+  const v = $("zoom-video"), vt = isVideo ? v.currentTime : null;
+  const list = [...annotAll(), ...(zoomDraft ? [zoomDraft] : [])];
+  for (const m of list) {
+    if (!annotVisible(m.author)) continue;
+    // On video, show marks matching the current paused/scrubbed moment (within ±1.5s) or untimed marks
+    if (isVideo && typeof m.t === "number" && vt !== null && Math.abs(vt - m.t) > 1.5 && m !== zoomDraft) continue;
+    const col = annotColor(m.author), g = svgEl("g", { class: "annot annot-" + m.author, "data-id": m.id || "" });
+    if (m.type === "pin") {
+      const [px, py] = toPx(m.x, m.y);
+      g.append(svgEl("circle", { cx: px, cy: py, r: 13, fill: col, stroke: "#09090b", "stroke-width": 2 }));
+      const tx = svgEl("text", { x: px, y: py, class: "annot-pin-label" }); tx.textContent = String(m.n || 1); g.append(tx);
+    } else if (m.type === "circle") {
+      const [x1, y1] = toPx(m.x, m.y), [x2, y2] = toPx(m.x2, m.y2);
+      g.append(svgEl("ellipse", { cx: (x1 + x2) / 2, cy: (y1 + y2) / 2, rx: Math.max(2, Math.abs(x2 - x1) / 2), ry: Math.max(2, Math.abs(y2 - y1) / 2),
+        fill: col, "fill-opacity": 0.14, stroke: col, "stroke-width": 2.5 }));
+    } else if (m.type === "draw" && Array.isArray(m.points) && m.points.length >= 2) {
+      const pts = m.points.map(([fx, fy]) => { const [px, py] = toPx(fx, fy); return `${px.toFixed(1)},${py.toFixed(1)}`; }).join(" ");
+      g.append(svgEl("polyline", { points: pts, fill: "none", stroke: col, "stroke-width": 3, "stroke-linecap": "round", "stroke-linejoin": "round" }));
+    }
+    svg.append(g);
+  }
+}
+function annotRender() {
+  if (!$("zoom-video").hidden) { if (zoomActs.length) { zoomDrawn = ""; zoomDraw(); return; } }
+  const svg = $("zoom-mark"); svg.replaceChildren();
+  const box = annotBox(); if (!box) return;
+  annotAppendSvg(svg, (fx, fy) => [box.ox + fx * box.dw, box.oy + fy * box.dh], box.video);
+}
+function annotRenderNotes() {
+  const wrap = $("zoom-notes-list"); if (!wrap) return;
+  wrap.replaceChildren();
+  const pins = annotAll().filter((m) => m.type === "pin" && annotVisible(m.author));
+  const toggle = $("zoom-notes-toggle");
+  const allPins = annotAll().filter((m) => m.type === "pin");
+  toggle.textContent = allPins.length ? `Notes (${allPins.length})` : "Notes";
+  if (!pins.length) { const d = document.createElement("div"); d.className = "empty"; d.textContent = "No comments yet. Pick Pin and tap the image."; wrap.append(d); return; }
+  for (const m of pins) {
+    const item = document.createElement("div"); item.className = "note-item"; item.dataset.id = m.id;
+    const nh = document.createElement("div"); nh.className = "nh";
+    const badge = document.createElement("span"); badge.className = "badge " + (m.author === "owner" ? "owner" : "agent"); badge.textContent = String(m.n || 1);
+    const meta = document.createElement("span"); meta.className = "meta";
+    meta.textContent = [m.author === "owner" ? "You" : m.author === "agent" ? "Agent" : m.author, typeof m.t === "number" ? fmtT(m.t) : ""].filter(Boolean).join(" · ");
+    nh.append(badge, meta);
+    if (m.author === "owner") {
+      const rm = document.createElement("button"); rm.type = "button"; rm.className = "rm"; rm.textContent = "×"; rm.title = "Remove comment"; rm.setAttribute("aria-label", "Remove comment " + (m.n || 1));
+      rm.onclick = (e) => { e.stopPropagation(); annotDelete(m.id); };
+      nh.append(rm);
+    }
+    item.append(nh);
+    const nt = document.createElement("div"); nt.className = "nt" + (m.note ? "" : " empty"); nt.textContent = m.note || "(no note)"; item.append(nt);
+    if (m.attachment && /^data:image\/(png|jpeg|webp|gif);base64,/.test(m.attachment)) {
+      const tw = document.createElement("div"); tw.className = "thumb-wrap";
+      const im = document.createElement("img"); im.src = m.attachment; im.alt = "Reference attachment"; tw.append(im);
+      if (m.author === "owner") {
+        const ra = document.createElement("button"); ra.type = "button"; ra.className = "rm"; ra.textContent = "Remove image";
+        ra.onclick = (e) => { e.stopPropagation(); annotUpdate(m.id, { attachment: null }); };
+        tw.append(ra);
+      }
+      item.append(tw);
+    }
+    item.onclick = () => {
+      if (typeof m.t === "number" && !$("zoom-video").hidden) { $("zoom-video").pause(); $("zoom-video").currentTime = m.t; annotRender(); }
+      if (m.author === "owner") annotOpenPop(m);
+    };
+    wrap.append(item);
+  }
+}
+function annotDelete(id) {
+  const list = annotList(); const idx = list.findIndex((x) => x.id === id); if (idx < 0) return;
+  annotPushUndo();
+  const next = list.slice(0, idx).concat(list.slice(idx + 1));
+  if (zoomEditing && zoomEditing.id === id) annotClosePop();
+  annotSave(zoomKey, next);
+}
+function annotUpdate(id, patch) {
+  const list = annotList(); const idx = list.findIndex((x) => x.id === id); if (idx < 0) return;
+  annotPushUndo();
+  const next = list.map((x, i) => i === idx ? Object.assign({}, x, patch) : x);
+  annotSave(zoomKey, next);
+}
+function annotOpenPop(m, isNew = false) {
+  zoomEditing = { id: m.id, isNew, attachment: m.attachment || null };
+  $("zoom-note-title").textContent = "Pin #" + (m.n || 1);
+  $("zoom-note-time").textContent = typeof m.t === "number" ? fmtT(m.t) : "";
+  $("zoom-note-in").value = m.note || "";
+  $("zoom-note-del").hidden = isNew;
+  const syncAtt = () => {
+    const has = !!zoomEditing?.attachment;
+    $("zoom-note-att-preview").hidden = !has;
+    if (has) $("zoom-note-att-img").src = zoomEditing.attachment; else $("zoom-note-att-img").removeAttribute("src");
+  };
+  syncAtt();
+  const pop = $("zoom-note-pop"); pop.hidden = false;
+  const box = annotBox();
+  if (box) {
+    const px = box.ox + m.x * box.dw, py = box.oy + m.y * box.dh;
+    const pw = Math.min(300, box.pr.width - 24);
+    pop.style.left = Math.max(8, Math.min(px + 16, box.pr.width - pw - 8)) + "px";
+    pop.style.top = Math.max(8, Math.min(py + 12, box.pr.height - 200)) + "px";
+  } else { pop.style.left = "16px"; pop.style.top = "16px"; }
+  $("zoom-note-in").focus();
+}
+function annotClosePop() {
+  zoomEditing = null;
+  const pop = $("zoom-note-pop"); if (pop) pop.hidden = true;
+  const f = $("zoom-note-file"); if (f) f.value = "";
+}
+// Downscale optional local reference image so it persists cleanly in localStorage (never sent to agent)
+async function annotReadAttachment(file) {
+  if (!file || !file.type.startsWith("image/")) return null;
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, 480 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(bmp.width * scale)); c.height = Math.max(1, Math.round(bmp.height * scale));
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.78);
+  } catch {
+    return await new Promise((res) => { const r = new FileReader(); r.onload = () => res(typeof r.result === "string" ? r.result : null); r.onerror = () => res(null); r.readAsDataURL(file); });
+  }
+}
+$("zoom-annot").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-tool]"); if (b) annotSetTool(b.dataset.tool);
+});
+$("zoom-undo").onclick = () => {
+  const st = zoomUndo.get(zoomKey); if (!st || !st.length) return;
+  try { const prev = JSON.parse(st.pop()); annotClosePop(); annotSave(zoomKey, Array.isArray(prev) ? prev : []); } catch { annotSyncUndo(); }
+};
+$("zoom-show").onclick = (e) => {
+  e.stopPropagation(); const pop = $("zoom-show-pop"), open = pop.hidden;
+  pop.hidden = !open; $("zoom-show").setAttribute("aria-expanded", String(open));
+};
+for (const id of ["zoom-show-owner", "zoom-show-agent"]) {
+  $(id).onchange = (e) => {
+    const author = e.target.dataset.author;
+    local.annotShow = Object.assign({ owner: true, agent: true }, local.annotShow, { [author]: e.target.checked });
+    save(); annotRenderNotes(); annotRender();
+  };
+}
+$("zoom-notes-toggle").onclick = () => {
+  const p = $("zoom-notes"), open = p.hidden;
+  p.hidden = !open; $("zoom-notes-toggle").setAttribute("aria-pressed", String(open));
+  annotRenderNotes(); annotRender();
+};
+$("zoom-note-att-btn").onclick = () => $("zoom-note-file").click();
+$("zoom-note-file").onchange = async (e) => {
+  const f = e.target.files?.[0]; if (!f || !zoomEditing) return;
+  const dataUrl = await annotReadAttachment(f);
+  if (dataUrl && zoomEditing) { zoomEditing.attachment = dataUrl; $("zoom-note-att-img").src = dataUrl; $("zoom-note-att-preview").hidden = false; }
+  e.target.value = "";
+};
+$("zoom-note-att-rm").onclick = () => { if (!zoomEditing) return; zoomEditing.attachment = null; $("zoom-note-att-img").removeAttribute("src"); $("zoom-note-att-preview").hidden = true; };
+$("zoom-note-save").onclick = () => {
+  if (!zoomEditing) return;
+  const note = $("zoom-note-in").value.trim(), attachment = zoomEditing.attachment || null, id = zoomEditing.id;
+  annotClosePop();
+  const list = annotList(); const idx = list.findIndex((x) => x.id === id);
+  if (idx >= 0) { const next = list.map((x, i) => i === idx ? Object.assign({}, x, { note, attachment }) : x); annotSave(zoomKey, next); }
+  $("zoom-notes").hidden = false; $("zoom-notes-toggle").setAttribute("aria-pressed", "true");
+};
+$("zoom-note-cancel").onclick = () => {
+  if (zoomEditing?.isNew) { const st = zoomUndo.get(zoomKey); if (st?.length) { try { annotSave(zoomKey, JSON.parse(st.pop())); } catch {} } }
+  annotClosePop();
+};
+$("zoom-note-del").onclick = () => { if (zoomEditing) annotDelete(zoomEditing.id); };
+document.addEventListener("click", (e) => {
+  const pop = $("zoom-show-pop"); if (pop && !pop.hidden && !e.target.closest("#zoom-show-wrap")) { pop.hidden = true; $("zoom-show").setAttribute("aria-expanded", "false"); }
+});
+// Video events so annotations track paused/scrubbed moments even without an action timeline
+for (const ev of ["timeupdate", "seeked", "pause", "loadedmetadata"]) {
+  $("zoom-video").addEventListener(ev, () => { if (!$("zoom").hidden && !$("zoom-video").hidden) annotRender(); });
+}
+// Pointer interactions for Pin / Circle / Draw on #zoom .pane
+{
+  let activeId = null;
+  zoomPane.addEventListener("pointerdown", (e) => {
+    if (zoomTool === "view" || e.button || e.target.closest("#zoom-strip, #zoom-note-pop")) return;
+    const box = annotBox(); if (!box) return;
+    const [nx, ny] = annotToNorm(e.clientX, e.clientY, box);
+    if (box.video && !$("zoom-video").paused) $("zoom-video").pause();
+    const vt = box.video ? Number($("zoom-video").currentTime.toFixed(2)) : null;
+    e.preventDefault();
+    if (zoomTool === "pin") {
+      // If tapping close to an existing owner pin, open it for editing
+      const hit = annotList().find((m) => m.type === "pin" && m.author === "owner" && annotVisible(m.author)
+        && (vt === null || typeof m.t !== "number" || Math.abs(m.t - vt) <= 1.5)
+        && Math.hypot((m.x - nx) * box.dw, (m.y - ny) * box.dh) <= 18);
+      if (hit) { annotOpenPop(hit, false); return; }
+      const list = annotList();
+      const nextN = list.reduce((max, x) => x.type === "pin" && x.n > max ? x.n : max, 0) + 1;
+      const pin = { id: "a_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6), type: "pin", author: "owner", x: nx, y: ny, n: nextN, note: "", attachment: null, createdAt: new Date().toISOString() };
+      if (vt !== null) pin.t = vt;
+      annotPushUndo();
+      annotSave(zoomKey, list.concat(pin));
+      annotOpenPop(pin, true);
+      return;
+    }
+    activeId = e.pointerId; zoomPane.setPointerCapture(e.pointerId);
+    if (zoomTool === "circle") {
+      zoomDraft = { id: "d_" + Date.now().toString(36), type: "circle", author: "owner", x: nx, y: ny, x2: nx, y2: ny, createdAt: new Date().toISOString() };
+    } else if (zoomTool === "draw") {
+      zoomDraft = { id: "d_" + Date.now().toString(36), type: "draw", author: "owner", points: [[nx, ny]], createdAt: new Date().toISOString() };
+    }
+    if (vt !== null && zoomDraft) zoomDraft.t = vt;
+    annotRender();
+  });
+  zoomPane.addEventListener("pointermove", (e) => {
+    if (!zoomDraft || e.pointerId !== activeId) return;
+    const box = annotBox(); if (!box) return;
+    const [nx, ny] = annotToNorm(e.clientX, e.clientY, box);
+    if (zoomDraft.type === "circle") { zoomDraft.x2 = nx; zoomDraft.y2 = ny; }
+    else if (zoomDraft.type === "draw") {
+      const last = zoomDraft.points[zoomDraft.points.length - 1];
+      if (!last || Math.hypot((nx - last[0]) * box.dw, (ny - last[1]) * box.dh) >= 3) zoomDraft.points.push([nx, ny]);
+    }
+    annotRender();
+  });
+  const finish = (e) => {
+    if (!zoomDraft || e.pointerId !== activeId) return;
+    activeId = null;
+    const d = zoomDraft; zoomDraft = null;
+    if (e.type === "pointercancel") { annotRender(); return; }
+    if (d.type === "circle" && Math.abs(d.x2 - d.x) < 0.008 && Math.abs(d.y2 - d.y) < 0.008) { annotRender(); return; }
+    if (d.type === "draw" && d.points.length < 2) { annotRender(); return; }
+    d.id = "a_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 6);
+    annotPushUndo();
+    annotSave(zoomKey, annotList().concat(d));
+  };
+  zoomPane.addEventListener("pointerup", finish);
+  zoomPane.addEventListener("pointercancel", finish);
+}
 $("zoom-close").onclick = () => { $("zoom").hidden = true; zoomSet(1, 0, 0); zoomClear(); if (zoomReturn && zoomReturn.focus) zoomReturn.focus(); zoomReturn = null; };
 addEventListener("keydown", (e) => {
   if ($("zoom").hidden) return;
-  if (e.key === "Escape") $("zoom-close").onclick();
+  const typing = !!(document.activeElement && document.activeElement.closest("input, textarea, [contenteditable]"));
+  if (e.key === "Escape") {
+    if (!$("zoom-note-pop").hidden) { e.stopPropagation(); annotClosePop(); return; }
+    if (!$("zoom-show-pop").hidden) { e.stopPropagation(); $("zoom-show-pop").hidden = true; $("zoom-show").setAttribute("aria-expanded", "false"); return; }
+    $("zoom-close").onclick();
+  }
   // Space plays / pauses a clip with the action bar wherever focus is in the view, Close and the bar's buttons
-  // included (preventDefault keeps it from pressing them); only a text field would take it, and the view has none
-  else if (e.key === " " && !$("zoom-strip").hidden && !(document.activeElement && document.activeElement.closest("input, textarea, [contenteditable]"))) { e.preventDefault(); zoomToggle(); }
-  // Tab cycles through the visible buttons (speed, Heatmap, Close, then a clip's native controls or play, the track and action rows) and never leaves the dialog
+  // included (preventDefault keeps it from pressing them); only a text field would take it
+  else if (e.key === " " && !$("zoom-strip").hidden && !typing) { e.preventDefault(); zoomToggle(); }
+  // Tab cycles through the visible buttons and never leaves the dialog
   else if (e.key === "Tab") {
-    e.preventDefault(); const bs = [...$("zoom").querySelectorAll(".bar button, #zoom-video[controls], #zoom-play, #zoom-track, #zoom-acts button")].filter((b) => b.offsetParent && !b.disabled);
+    e.preventDefault(); const bs = [...$("zoom").querySelectorAll(".bar button, #zoom-annot button, #zoom-note-pop textarea, #zoom-note-pop button, #zoom-video[controls], #zoom-play, #zoom-track, #zoom-acts button")].filter((b) => b.offsetParent && !b.disabled);
     const i = bs.indexOf(document.activeElement); bs[(i + (e.shiftKey ? -1 : 1) + bs.length) % bs.length].focus();
   }
-  else if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); zoomStep(e.key === "ArrowRight" ? 1 : -1); }
-  else if (zs > 1 && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); zoomSet(zs, zx, zy + (e.key === "ArrowUp" ? 80 : -80)); }
+  else if (!typing && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); zoomStep(e.key === "ArrowRight" ? 1 : -1); }
+  else if (!typing && zs > 1 && (e.key === "ArrowUp" || e.key === "ArrowDown")) { e.preventDefault(); zoomSet(zs, zx, zy + (e.key === "ArrowUp" ? 80 : -80)); }
 }, true); // capture: a clip's own controls would otherwise take the arrow keys to seek
 </script>
 </body>
