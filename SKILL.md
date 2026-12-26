@@ -18,9 +18,15 @@ A third file, `visual.html`, is also yours (see [Visualize](#visualize) for draw
 
 Choose the mode from the tools actually available, not the agent's model name:
 
-- **Persistent Monitor:** if the harness delivers its events to the agent even after a turn
-  ends, publish the update and end the turn; the next event wakes you.
-- **Wait mode (no persistent Monitor):** a running page server or background shell process
+- **Persistent Monitor (Claude Code):** if the harness delivers its events to the agent even
+  after a turn ends, publish the update and end the turn; the next event wakes you.
+- **Background `wait` with reactive wakeup (Antigravity CLI / `agy`):** no persistent Monitor,
+  but a `run_command` background task automatically wakes the agent when it exits. Start the
+  server detached, launch one `wait` in the background (see the Antigravity CLI note under
+  [Wait mode](#wait-mode-agents-without-a-monitor-tool)), publish the update, and end the turn;
+  never spin in foreground `--timeout 5` polls.
+- **Wait mode (Codex, OpenCode, Gemini CLI, Cursor, Copilot, others without a persistent
+  Monitor or reactive task-exit wakeup):** a running page server or background shell process
   does **not** wake a finished agent turn. Keep the turn active and return to the foreground
   `wait` loop after opening the page, handling every send, and every draw completion or
   failure. A tool returning a process/session ID is not an event subscription: resume that
@@ -128,8 +134,9 @@ GRILL_PATCH
    if you draw it inline, patch `"status": "working"` here instead and `waiting` once it is drawn.
 3. Open a **persistent Monitor** (`persistent: true`) whose command is
    `node $SKILL/server.mjs serve --session <session> --open`, description `grill page: <topic>`.
-   No Monitor tool in your harness (Codex, Gemini CLI, Cursor, Copilot, others)? Use
-   "Wait mode" at the end of this file for this step and for every wait after it.
+   No Monitor tool in your harness (Antigravity CLI, Codex, OpenCode, Gemini CLI, Cursor,
+   Copilot, others)? Use "Wait mode" at the end of this file for this step and for every wait
+   after it.
    `--open` opens the page in the user's browser once the server is listening. Pass it
    only here, on Start: on Resume a tab the user still has open reconnects by itself, and
    a second tab would only duplicate it. It is best effort: with no usable opener (a
@@ -569,14 +576,28 @@ the server is running, **not** that the agent is listening. See [Use](README.md#
 page's listener warning and `listenerOf` in `server.mjs` for its heartbeat grace period.
 Keep the gap between waits short.
 
-**Antigravity CLI:** Start with foreground waits of `--timeout 5`. For each
-`run_command`, set `WaitMsBeforeAsync` to `10000` so the command can return
-its result before being handed off as a background task. If you get `RUNNING`,
-retrieve that same task's result before starting another wait. Stay in the same
-agent turn and immediately repeat after exit 3. A background task or a final
-reply asking the user to come back does not keep the interview listening.
+**Antigravity CLI (`agy`):** Antigravity automatically wakes the agent when a `run_command`
+background task finishes (reactive wakeup), so do **not** spin in foreground `--timeout 5`
+polls and do **not** poll the task with `manage_task`. Use `serve --detach` as above (never
+as a background task), drain `pending`, then launch **one** waiter as a background task:
+`node $SKILL/server.mjs wait --session <session> --after <agent.handled> --timeout 480` with
+`WaitMsBeforeAsync: 500` and `IsDaemon: false`. While it runs it renews `listener.json` every
+2 seconds so the page stays green. Print the URL or update and end your turn (call no more
+tools). When the background task exits:
 
-Keep this loop active in the current agent turn:
+- **Exit 0 (send received):** act on the printed JSON send line (if truncated or missing, run
+  `node $SKILL/server.mjs pending --session <session>`), patch `state.json` with the new
+  `agent.handled`, launch the next `wait --after <agent.handled> --timeout 480` background
+  task, and end the turn.
+- **Exit 3 (idle timeout):** immediately launch another `wait --after <agent.handled> --timeout 480`
+  background task and end the turn again.
+- **Any other exit:** inspect the error, recover if possible, or report that the listener is
+  inactive and sends will queue until resume.
+- **On Finish or stop:** kill any active `wait` background task with `manage_task`, then stop
+  the detached server using the verified `pid` in `<session>/server.json`.
+
+**Other Wait-mode harnesses (Codex, OpenCode, Gemini CLI, Cursor, Copilot, others):** Keep
+this loop active in the current agent turn:
 
 1. On entry and on resume run `node $SKILL/server.mjs pending --session <session>` and drain
    it exactly as Resume step 3 says: every printed line in one turn, in order, following
